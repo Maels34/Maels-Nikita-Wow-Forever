@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Quest XP Percent
+## Notes: Shows how much of your level each ready-to-turn-in quest gives, and adds quick tracking buttons to the quest log. Works with Blizzard's quest tracker and log, or DaylightUI's.
+## Notes-frFR: Affiche le pourcentage de niveau que rapporte chaque quête prête à être rendue, et ajoute des boutons de suivi rapide au journal de quêtes. Fonctionne avec le suivi et le journal de Blizzard, ou ceux de DaylightUI.
+## Author: jeux3
+## Version: 1.4.0
+## OptionalDeps: DaylightUI, DaylightUI_Quests
+## Category: Quests
+## Group: QuestXPPercent
+
+QuestXPPercent.lua
+Tracking.lua
+BlizzardTracker.lua
+BlizzardJournal.lua
+ReadyTrack.lua
+ReadySort.lua

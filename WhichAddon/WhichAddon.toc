@@ -1,0 +1,14 @@
+## Interface: 120100, 120105, 16001
+## Title: Which Addon?
+## Title-frFR: Quel addon ?
+## Notes: Hover any part of the interface to see which addon it belongs to.
+## Notes-frFR: Survolez n'importe quelle partie de l'interface pour savoir à quel addon elle appartient.
+## Author: Which Addon
+## Version: 1.1.0
+## Category: Development Tools
+## Category-frFR: Outils de développement
+## IconTexture: Interface\AddOns\WhichAddon\Icon
+## SavedVariables: WhichAddonDB
+## AddonCompartmentFunc: WhichAddon_Toggle
+
+Core.lua

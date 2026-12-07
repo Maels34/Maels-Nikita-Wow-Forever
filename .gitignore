@@ -1,0 +1,17 @@
+# Only the published addons are tracked; everything else in this folder
+# (third-party addons, notes, release zips) stays local.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/README.fr.md
+!/LICENSE
+!/GatherMateForever/
+!/MapRuler/
+!/QuestXPPercent/
+!/WhichAddon/
+!/Outils/
+
+# Editor config
+.luarc.json
+*.zip

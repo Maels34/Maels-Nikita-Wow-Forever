@@ -1,0 +1,6 @@
+<Bindings>
+	<Binding name="MAPRULER_TOGGLE" header="MAPRULER" category="ADDONS">MapRuler_Toggle()</Binding>
+	<Binding name="MAPRULER_CLEAR" category="ADDONS">MapRuler_Clear()</Binding>
+	<Binding name="MAPRULER_FINISH" category="ADDONS">MapRuler_Finish()</Binding>
+	<Binding name="MAPRULER_NEXT" category="ADDONS">MapRuler_Next()</Binding>
+</Bindings>

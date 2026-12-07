@@ -1,0 +1,3 @@
+<Bindings>
+	<Binding name="WHICHADDON_TOGGLE" header="WHICHADDON" category="ADDONS">WhichAddon_Toggle()</Binding>
+</Bindings>

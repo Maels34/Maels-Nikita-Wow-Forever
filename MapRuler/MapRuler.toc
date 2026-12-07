@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Map Ruler
+## Title-frFR: Règle de carte
+## Notes: Measure distances on the world map, between two points or along a path of points, like Google Maps.
+## Notes-frFR: Mesure les distances sur la carte du monde, entre deux points ou le long d'un tracé de points, comme sur Google Maps.
+## Author: Map Ruler
+## Version: 1.3.0
+## Category: Map
+## Category-frFR: Carte
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_02
+## SavedVariables: MapRulerDB
+## AddonCompartmentFunc: MapRuler_Toggle
+## OptionalDeps: OpenMap, GatherMateForever
+
+Core.lua

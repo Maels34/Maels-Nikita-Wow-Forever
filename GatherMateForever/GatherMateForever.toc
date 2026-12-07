@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: GatherMate Forever
+## Notes: Records herb, ore, fishing pool and treasure locations and shows them on the world map and minimap. Made for WoW Forever.
+## Notes-frFR: Enregistre les herbes, filons, bancs de poissons et trésors et les affiche sur la carte du monde et la minicarte. Conçu pour WoW Forever.
+## Author: GatherMate Forever
+## Version: 1.0.0
+## Category: Map
+## Category-frFR: Carte
+## SavedVariables: GatherMateForeverDB
+## AddonCompartmentFunc: GatherMateForever_Open
+## OptionalDeps: OpenMap
+
+Locale.lua
+Data.lua
+Core.lua
+Collector.lua
+WorldMap.lua
+WorldMapButton.lua
+Minimap.lua
+MinimapButton.lua
+Options.lua

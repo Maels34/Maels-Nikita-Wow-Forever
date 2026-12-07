@@ -1,0 +1,50 @@
+# Maels Nikita – Addons WoW Forever
+
+🇬🇧 [English version](README.md)
+
+Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (moteur 12.1, interface `16001`).
+
+| Addon | Version | Ce qu'il fait |
+|---|---|---|
+| [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
+| [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
+| [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
+| [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
+
+## Installation
+
+1. Téléchargez le zip de l'addon voulu sur la page [Releases](../../releases) (ou **Code → Download ZIP** pour tout récupérer).
+2. Décompressez-le dans le dossier `World of Warcraft\_<version>_\Interface\AddOns\`. Chaque addon doit être un dossier placé directement dans `AddOns` (ex. `AddOns\MapRuler\MapRuler.toc`).
+3. Relancez le jeu ou tapez `/reload`.
+
+**Vous ne trouvez pas votre dossier AddOns ?** Lancez [`Outils/Open-WoW-AddOns-Folder.bat`](Outils/Open-WoW-AddOns-Folder.bat) (double-clic). Il trouve toutes les installations de World of Warcraft sur votre PC (Retail, Classic, PTR, Forever…) et ouvre leur dossier `Interface\AddOns` dans l'Explorateur.
+
+## GatherMate Forever
+
+Enregistre les herbes, filons, bancs de poissons et trésors au fil de vos récoltes et les affiche sur la carte du monde et la minicarte.
+
+- Commandes : `/gmf` ou `/gatherforever` (ouvre les réglages)
+- Accessible aussi depuis le menu des addons de la minicarte et son bouton de minicarte.
+
+## Règle de carte (Map Ruler)
+
+Mesure les distances sur la carte du monde, entre deux points ou le long d'un tracé de points, comme sur Google Maps.
+
+- Commandes : `/regle`, `/mesure` ou `/ruler`
+- Raccourcis (Options → Raccourcis → AddOns) : activer la règle, point suivant, terminer, effacer.
+
+## Quest XP Percent
+
+Affiche le pourcentage de niveau que rapporte chaque quête prête à être rendue, et ajoute des boutons de suivi rapide au journal de quêtes. Fonctionne avec le suivi et le journal de Blizzard, ou ceux de DaylightUI.
+
+## Quel addon ? (Which Addon?)
+
+Survolez n'importe quelle partie de l'interface pour savoir à quel addon elle appartient. Pratique pour savoir qui affiche un cadre ou trouver un conflit.
+
+- Commandes : `/quel` ou `/whichaddon`
+- Raccourci : activer le mode inspection.
+- Fonctionne aussi sur Retail (interface 12.1).
+
+## Licence
+
+[MIT](LICENSE) – libre d'utiliser, modifier et partager, en gardant la mention de copyright.
