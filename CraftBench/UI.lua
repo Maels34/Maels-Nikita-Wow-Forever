@@ -20,7 +20,7 @@ local T = FR and {
     TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
     MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
     ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
-    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", TOTAL_X = "Total ×%d :", TO_SPEND = "Reste à acheter :",
+    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
     SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
     MODE = { auto = "Le moins cher", buy = "Toujours acheter", craft = "Toujours fabriquer" },
     MODE_TIP = "Clic : changer acheter / fabriquer",
@@ -49,7 +49,7 @@ local T = FR and {
     TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
     MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
     ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
-    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", TOTAL_X = "Total ×%d:", TO_SPEND = "Left to buy:",
+    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
     SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
     MODE = { auto = "Cheapest", buy = "Always buy", craft = "Always craft" },
     MODE_TIP = "Click: switch buy / craft",
@@ -427,10 +427,10 @@ end
 -- Page 1: bench (craft list + shopping list)
 --------------------------------------------------------------------------------
 
--- "Revente HV ×18 : 3po 60pa (après taxe 5 %)  ·  Bénéfice : +1po 20pa"
+-- returns two texts: "Revente HV ×18 : 3po 60pa (après taxe 5 %)" and "Bénéfice : +1po 20pa"
 local function ResaleLine(itemID, qty, cost, costMissing)
     local p, net = CB.Resale(itemID)
-    if not p then return "|cff9d9d9d" .. T.AH_SELL .. " : " .. T.NO_AH .. "|r" end
+    if not p then return "|cff9d9d9d" .. T.AH_SELL .. " : " .. T.NO_AH .. "|r", "" end
     local gain = net * qty - cost
     local g = GetMoneyString(math.floor(math.abs(gain) + 0.5), true)
     local gtxt = gain >= 0 and ("|cff5fe04a+" .. g .. "|r") or ("|cffff5b3a-" .. g .. "|r")
@@ -438,7 +438,7 @@ local function ResaleLine(itemID, qty, cost, costMissing)
     local age = CB.AuctionAge(itemID)
     return "|cffb0a080" .. T.AH_SELL .. (qty > 1 and (" ×" .. qty) or "") .. " :|r " .. Money(net * qty)
         .. " |cff9d9d9d(" .. T.CUT .. (age and age > 0 and (", " .. T.AGE:format(age)) or "") .. ")|r"
-        .. "    |cffb0a080" .. T.PROFIT .. " :|r " .. gtxt
+, "|cffb0a080" .. T.PROFIT .. " :|r " .. gtxt
 end
 
 local NODE_TAG = {
@@ -447,7 +447,7 @@ local NODE_TAG = {
 
 local function MakeCraftRow(parent)
     local r = CreateFrame("Frame", nil, parent)
-    r:SetSize(404, 112)
+    r:SetSize(404, 146)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(1, 0.85, 0.5, 0.06)
@@ -470,9 +470,15 @@ local function MakeCraftRow(parent)
     r.cost = Text(r, "GameFontHighlight")
     r.cost:SetPoint("TOPLEFT", 48, -79)
     r.cost:SetWidth(350)
+    r.total = Text(r, "GameFontHighlightSmall")
+    r.total:SetPoint("TOPLEFT", 48, -97)
+    r.total:SetWidth(350)
     r.resale = Text(r, "GameFontHighlightSmall")
-    r.resale:SetPoint("TOPLEFT", 48, -96)
+    r.resale:SetPoint("TOPLEFT", 48, -113)
     r.resale:SetWidth(350)
+    r.profit = Text(r, "GameFontHighlight")
+    r.profit:SetPoint("TOPLEFT", 48, -129)
+    r.profit:SetWidth(350)
     r.minus = Btn(r, "-", 22, 20)
     r.minus:SetPoint("TOPLEFT", 48, -54)
     r.qty = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
@@ -659,15 +665,14 @@ local function RenderBench()
             if s and s < rec.skill then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
             r.sub:SetText(table.concat(parts, "  ·  "))
             r.sub2:SetText(Money(unit, miss > 0) .. " " .. T.PER_UNIT .. (miss > 0 and ("  ·  |cffff5b3a" .. T.PRICES_MISSING:format(miss) .. "|r") or ""))
-            -- line 1: full cost of the quantity; line 2: what is left to spend once the stock is used
+            -- 1: left to buy (stock deducted)  2: total without stock  3: AH resale  4: profit
             local full = db.useInv and CB.Plan({ { id = rec.id, qty = e.qty } }, false) or plan
             local fmiss = full.roots[1] and full.roots[1].missing
-            local line = "|cffb0a080" .. T.TOTAL_X:format(e.qty) .. "|r " .. Money(full.total, fmiss)
-            if db.useInv and full.total - plan.total >= 1 then
-                line = line .. "    |cffb0a080" .. T.TO_SPEND .. "|r " .. Money(plan.total, plan.roots[1] and plan.roots[1].missing)
-            end
-            r.cost:SetText(line)
-            r.resale:SetText(ResaleLine(rec.out, e.qty, full.total, fmiss))
+            r.cost:SetText("|cffb0a080" .. T.TO_SPEND .. "|r " .. Money(plan.total, plan.roots[1] and plan.roots[1].missing))
+            r.total:SetText("|cffb0a080" .. T.TOTAL_X:format(e.qty) .. "|r " .. Money(full.total, fmiss))
+            local resale, profit = ResaleLine(rec.out, e.qty, full.total, fmiss)
+            r.resale:SetText(resale)
+            r.profit:SetText(profit)
             r.qty:SetText(tostring(e.qty))
             r.qty:SetScript("OnEnterPressed", function(self) e.qty = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); self:ClearFocus(); CB.Changed() end)
             r.qty:SetScript("OnEditFocusLost", function(self) local v = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); if v ~= e.qty then e.qty = v; CB.Changed() end end)
@@ -678,7 +683,7 @@ local function RenderBench()
             r.tree:SetText((bench.open[rec.id] and "- " or "+ ") .. T.TREE)
             r.cmp:SetScript("OnClick", function() ToggleCmp(rec.id) end)
             r.cmp:SetText((InCmp(rec.id) and "|cff5fe04a" or "") .. T.CMP)
-            y = y - 114
+            y = y - 148
             if bench.open[rec.id] and plan.roots[1] then
                 local function Walk(node, depth)
                     for _, k in ipairs(node.kids or {}) do
@@ -921,7 +926,8 @@ local function RenderCompare()
             .. "     " .. T.IN_BAGS .. " : " .. (own[rec.out] or 0))
         b.resale:ClearAllPoints()
         b.resale:SetPoint("TOPLEFT", 58, -102 - legendH)
-        b.resale:SetText(ResaleLine(rec.out, qty, x.total, x.miss > 0))
+        local resale, profit = ResaleLine(rec.out, qty, x.total, x.miss > 0)
+        b.resale:SetText(resale .. "        " .. profit)
         local hgt = 124 + legendH
         b:SetHeight(hgt)
         y = y - hgt - 8
