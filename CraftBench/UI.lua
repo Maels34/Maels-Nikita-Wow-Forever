@@ -37,7 +37,8 @@ local T = FR and {
     STOCK_TIP = "Stock", BAGS = "Sacs", BANK = "Banque", YOU = "toi", USED = "Utilisé pour cette liste : %d", STOCK_FMT = "sacs (ailleurs)", NONE_OWNED = "Aucun exemplaire",
     SKILL = "%s %d",
     OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Une recette déjà présente prend la quantité du plan.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
-    TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus pour l'ajouter.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
+    TRACK = "+ Liste", TRACK_L = "Liste", TRACK_TIP = "Afficher / retirer cette recette de la liste à l'écran.", GUILD_ON = "%d en ligne", GUILD_N = "guilde : %d", GUILD_TIP = "Connue dans la guilde (OneForAll)", ONLINE = "en ligne", OFFLINE = "hors ligne",
+    TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
 } or {
     TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices",
@@ -69,7 +70,8 @@ local T = FR and {
     STOCK_TIP = "Stock", BAGS = "Bags", BANK = "Bank", YOU = "you", USED = "Used for this list: %d", STOCK_FMT = "bags (elsewhere)", NONE_OWNED = "None owned",
     SKILL = "%s %d",
     OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. A recipe already there takes the plan's quantity.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
-    TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above to add it.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
+    TRACK = "+ List", TRACK_L = "List", TRACK_TIP = "Show / remove this recipe on the on-screen list.", GUILD_ON = "%d online", GUILD_N = "guild: %d", GUILD_TIP = "Known in the guild (OneForAll)", ONLINE = "online", OFFLINE = "offline",
+    TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above, or click \"+ List\" on a bench card.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
     SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
 }
 
@@ -87,6 +89,19 @@ local function Money(c, missing)
     local s = GetMoneyString(math.floor(c + 0.5), true)
     if missing then s = s .. " |cffff5b3a+?|r" end
     return s
+end
+
+-- Guild members who know a recipe, from OneForAll's recipe sharing (it swaps
+-- known recipes between OneForAll users of the guild). Nil without OneForAll.
+local PROF_EN = { [197] = "Tailoring", [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting",
+    [202] = "Engineering", [165] = "Leatherworking", [185] = "Cooking", [129] = "First Aid" }
+local function GuildKnowers(rec)
+    local ofa = rawget(_G, "OneForAll")
+    local fn = type(ofa) == "table" and ofa.GetGuildRecipeKnowers
+    local prof = PROF_EN[rec.prof]
+    if type(fn) ~= "function" or not prof then return nil end
+    local ok, list = pcall(fn, prof, rec.id)
+    return ok and type(list) == "table" and list or nil
 end
 
 local function Text(parent, font, justify)
@@ -681,6 +696,14 @@ local function MakeCraftRow(parent)
     r.tree:SetPoint("LEFT", r.plus, "RIGHT", 10, 0)
     r.cmp = Btn(r, T.CMP, 84, 20)
     r.cmp:SetPoint("LEFT", r.tree, "RIGHT", 4, 0)
+    r.track = Btn(r, T.TRACK, 70, 20)
+    r.track:SetPoint("LEFT", r.cmp, "RIGHT", 4, 0)
+    r.guild = CreateFrame("Button", nil, r)
+    r.guild:SetSize(170, 14)
+    r.guild:SetPoint("TOPRIGHT", -8, -35)
+    r.guild.text = Text(r.guild, "GameFontHighlightSmall", "RIGHT")
+    r.guild.text:SetAllPoints()
+    r.guild:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return r
 end
 
@@ -898,6 +921,36 @@ local function RenderBench()
             r.tree:SetText((bench.open[rec.id] and "- " or "+ ") .. T.TREE)
             r.cmp:SetScript("OnClick", function() ToggleCmp(rec.id) end)
             r.cmp:SetText((InCmp(rec.id) and "|cff5fe04a" or "") .. T.CMP)
+            r.track:SetText(e.track and ("|cff5fe04a- " .. T.TRACK_L .. "|r") or ("+ " .. T.TRACK_L))
+            r.track:SetScript("OnClick", function()
+                e.track = not e.track or nil
+                if e.track and CB.ToggleTracker then CB.ToggleTracker(true) end
+                CB.Changed()
+            end)
+            r.track:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.TRACK_TIP, 1, 1, 1, true); GameTooltip:Show()
+            end)
+            r.track:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            -- guild members who know it (OneForAll)
+            local knowers = GuildKnowers(rec)
+            if knowers and #knowers > 0 then
+                local on = 0
+                for _, k in ipairs(knowers) do if k[2] then on = on + 1 end end
+                r.guild.text:SetText((on > 0 and ("|cff5fe04a" .. T.GUILD_ON:format(on) .. "|r ") or "") .. "|cff9d9d9d" .. T.GUILD_N:format(#knowers) .. "|r")
+                r.guild:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:AddLine(T.GUILD_TIP)
+                    for _, k in ipairs(knowers) do
+                        local name = (k[1] or "?"):gsub("%-.*$", "")
+                        if k[2] then GameTooltip:AddDoubleLine(name, k[3] or T.ONLINE, 0.37, 0.88, 0.29, 0.37, 0.88, 0.29)
+                        else GameTooltip:AddDoubleLine(name, T.OFFLINE, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55) end
+                    end
+                    GameTooltip:Show()
+                end)
+                r.guild:Show()
+            else
+                r.guild:Hide()
+            end
             y = y - 148
             if bench.open[rec.id] and plan.roots[1] then
                 local function Walk(node, depth)
@@ -1629,6 +1682,7 @@ end
 
 local function TrackerAdd(rec)
     AddToList(rec.id)
+    for _, e in ipairs(db.list) do if e.id == rec.id then e.track = true end end
     tr.search:SetText("")
     tr.search:ClearFocus()
     tr.sugg:Hide()
@@ -1705,10 +1759,12 @@ function CB.RefreshTracker()
         y = y - 22
         return r
     end
-    tr.empty:SetShown(#db.list == 0)
-    if #db.list > 0 then
+    local tracked = {}
+    for _, e in ipairs(db.list) do if e.track then tracked[#tracked + 1] = e end end
+    tr.empty:SetShown(#tracked == 0)
+    if #tracked > 0 then
         local h = row("head"); h.head:SetText(T.TR_PLANNED); h.headR:SetText("")
-        for _, e in ipairs(db.list) do
+        for _, e in ipairs(tracked) do
             local rec = CB.recipes[e.id]
             if rec then
                 local r = row("rec")
@@ -1717,16 +1773,14 @@ function CB.RefreshTracker()
                 r.qty:SetText(e.qty)
                 r.minus:SetScript("OnClick", function() e.qty = math.max(1, e.qty - 1); e.ex = nil; CB.Changed() end)
                 r.plus:SetScript("OnClick", function() e.qty = e.qty + 1; e.ex = nil; CB.Changed() end)
-                r.del:SetScript("OnClick", function()
-                    for i, x in ipairs(db.list) do if x == e then table.remove(db.list, i) break end end
-                    CB.Changed()
-                end)
+                -- the cross takes it off this list only; it stays on the bench
+                r.del:SetScript("OnClick", function() e.track = nil; CB.Changed() end)
             end
         end
         y = y - 4
         h = row("head"); h.head:SetText(T.TR_MATS); h.headR:SetText(T.TR_HAVE)
         -- materials: direct reagents, with what a crafted one is made of underneath
-        local plan = CB.Plan(db.list, db.useInv)
+        local plan = CB.Plan(tracked, db.useInv)
         for id, a in pairs(plan.agg) do a.id = id end
         local function order(list)
             table.sort(list, function(p, q)
@@ -2085,5 +2139,10 @@ function CB.OnLogin()
     CreateMinimapButton()
     CB.AttachProfessionButton()
     CB.HookOneForAll()
+    -- 1.5.0: the on-screen list shows pinned recipes; pin what it showed before
+    if not db.trackInit then
+        if db.tracker and db.tracker.shown then for _, e in ipairs(db.list) do e.track = true end end
+        db.trackInit = true
+    end
     if db.tracker and db.tracker.shown then C_Timer.After(1, function() CB.ToggleTracker(true) end) end
 end
