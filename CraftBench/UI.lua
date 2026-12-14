@@ -1738,7 +1738,8 @@ local function TrRow(parent)
         local x = (depth or 0) * 16
         self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 2 + x, 0)
         self.name:ClearAllPoints(); self.name:SetPoint("LEFT", 24 + x, 0)
-        self.name:SetWidth(isRec and (TR_W - 34 - 24 - x - 100) or (TR_W - 34 - 24 - x - 74))
+        local w = self:GetWidth()
+        self.name:SetWidth(isRec and (w - 24 - x - 100) or (w - 24 - x - 74))
         self.check:ClearAllPoints(); self.check:SetPoint("RIGHT", self.icon, "LEFT", -1, 0)
     end
     return r
@@ -1751,8 +1752,12 @@ function CB.RefreshTracker()
     tr.pool:Reset()
     local sc = tr.scroll.child
     local y = 0
+    -- the scroll bar only shows when the list is longer than the window allows;
+    -- it then gets its room on the right (and above / below for its arrows)
+    local rowW = tr.scrolling and (TR_W - 58) or (TR_W - 34)
     local function row(kind, depth)
         local r = tr.pool:Get(sc)
+        r:SetWidth(rowW)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 0, y)
         r:Kind(kind, depth)
@@ -1815,10 +1820,22 @@ function CB.RefreshTracker()
         for _, a in ipairs(order(tops)) do add(a, 0) end
     end
     local contentH = -y
+    local scrolling = contentH > TR_MAXH
+    if scrolling ~= (tr.scrolling or false) then
+        tr.scrolling = scrolling
+        return CB.RefreshTracker() -- lay the rows out again at the other width
+    end
     sc:SetHeight(math.max(10, contentH))
-    local viewH = math.min(math.max(contentH, 40), TR_MAXH)
+    sc:SetWidth(rowW)
+    local bar = tr.scroll.ScrollBar
+    if bar then bar:SetShown(scrolling) end
+    tr.scroll:ClearAllPoints()
+    tr.scroll:SetPoint("TOPLEFT", 12, scrolling and -74 or -56)
+    tr.scroll:SetWidth(rowW)
+    local viewH = scrolling and TR_MAXH or math.max(contentH, 40)
     tr.scroll:SetHeight(viewH)
-    tr:SetHeight(viewH + 66)
+    tr:SetHeight(viewH + (scrolling and 100 or 66))
+    if not scrolling then tr.scroll:SetVerticalScroll(0) end
 end
 
 local function SaveTrackerPos()
