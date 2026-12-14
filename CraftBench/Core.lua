@@ -56,6 +56,7 @@ local DEFAULTS = {
     selChars = {},     -- ["Name-Realm"] = false to exclude a character from the stock
     list = {},         -- { {id = recipeId, qty = n}, ... }
     cmp = {},          -- { recipeId, ... }
+    cmpQty = 1,        -- quantity used by the comparison
     modes = {},        -- [itemId] = "buy" | "craft" (absent = cheapest)
     manual = {},       -- [itemId] = copper
     useInv = true,
@@ -174,7 +175,16 @@ function CB.Quality(id)
     if q then quals[id] = q end
     return q or 1
 end
-function CB.SellPrice(id) return select(11, GetItemInfo(id)) end
+-- one value only: select() would also return the fields after sellPrice
+function CB.SellPrice(id) local p = select(11, GetItemInfo(id)); return p end
+
+-- auction resale: price Auctionator knows, and what you receive after the 5 % house cut
+CB.AH_CUT = 0.05
+function CB.Resale(id)
+    local p = CB.AuctionPrice(id)
+    if not p then return nil end
+    return p, math.floor(p * (1 - CB.AH_CUT))
+end
 function CB.ColorName(id)
     local q = CB.Quality(id)
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
