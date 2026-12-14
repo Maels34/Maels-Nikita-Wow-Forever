@@ -39,7 +39,7 @@ local T = FR and {
     OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Si la liste n'est pas vide, on te demande s'il faut la vider ou ajouter en plus.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
     OFA_ASK = "Envoyer %d recette(s) du plan OneForAll dans l'établi.\n\nTa liste de fabrication contient déjà %d recette(s).", OFA_REPLACE = "Vider et remplacer", OFA_ADD = "Ajouter en plus",
     QTY_SHORT = "Qté", QTY_OWN = "Qté *", QTY_HINT = "(pour toutes ; Qté sous l'icône = cette recette seule)", TO_BENCH_TIP = "Ajoute cette recette à la liste de fabrication (onglet Établi) avec la quantité ×%d. Si elle y est déjà, la quantité s'ajoute.",
-    SRC_WHERE = "Où apprendre :", SRC_NONE = "Source inconnue dans ForeverRecipeBook.", SRC_PATTERN = "Patron", SRC_AH = "Prix à l'HV", SRC_AH_NONE = "pas vu à l'HV (scanne avec Auctionator)", SRC_VENDOR_COST = "prix marchand",
+    SRC_WHERE = "Où apprendre :", SRC_NONE = "Source inconnue dans ForeverRecipeBook.", SRC_PATTERN = "Patron", SRC_AH = "Prix à l'HV", SRC_AH_NONE = "pas vu à l'HV (scanne avec Auctionator)", SRC_VENDOR_COST = "prix marchand", SRC_FEE = "coût d'apprentissage",
     TRACK = "+ Liste", TRACK_L = "Liste", TRACK_TIP = "Afficher / retirer cette recette de la liste à l'écran.", GUILD_ON = "%d en ligne", GUILD_N = "guilde : %d", GUILD_TIP = "Connue dans la guilde (OneForAll)", ONLINE = "en ligne", OFFLINE = "hors ligne",
     TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
@@ -75,7 +75,7 @@ local T = FR and {
     OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. If the list is not empty, you are asked whether to clear it or add to it.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
     OFA_ASK = "Send %d recipe(s) from the OneForAll plan to the bench.\n\nYour craft list already holds %d recipe(s).", OFA_REPLACE = "Clear and replace", OFA_ADD = "Add to it",
     QTY_SHORT = "Qty", QTY_OWN = "Qty *", QTY_HINT = "(for all; Qty under the icon = that recipe only)", TO_BENCH_TIP = "Adds this recipe to the craft list (Bench tab) with quantity ×%d. If it is already there, the quantity adds up.",
-    SRC_WHERE = "Learned from:", SRC_NONE = "Source unknown in ForeverRecipeBook.", SRC_PATTERN = "Pattern", SRC_AH = "AH price", SRC_AH_NONE = "not seen at the AH (scan with Auctionator)", SRC_VENDOR_COST = "vendor price",
+    SRC_WHERE = "Learned from:", SRC_NONE = "Source unknown in ForeverRecipeBook.", SRC_PATTERN = "Pattern", SRC_AH = "AH price", SRC_AH_NONE = "not seen at the AH (scan with Auctionator)", SRC_VENDOR_COST = "vendor price", SRC_FEE = "training cost",
     TRACK = "+ List", TRACK_L = "List", TRACK_TIP = "Show / remove this recipe on the on-screen list.", GUILD_ON = "%d online", GUILD_N = "guild: %d", GUILD_TIP = "Known in the guild (OneForAll)", ONLINE = "online", OFFLINE = "offline",
     TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above, or click \"+ List\" on a bench card.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
     SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
@@ -671,7 +671,15 @@ local function RecipeSourceTip(owner, rec)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine(T.SRC_WHERE, SRC_TYPES[src.type or ""] or (src.type or "?"), 1, 0.82, 0, 1, 1, 1)
-    if src.summary and src.summary ~= "" then GameTooltip:AddLine(src.summary, 0.8, 0.8, 0.8, true) end
+    if #src.trainers > 0 then
+        if src.fee then GameTooltip:AddDoubleLine("  " .. T.SRC_FEE, src.fee, 0.7, 0.7, 0.7, 1, 1, 1) end
+        for _, v in ipairs(src.trainers) do
+            local where = v.zone and (v.zone .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "")) or ""
+            GameTooltip:AddDoubleLine("  " .. v.name, where, 1, 1, 1, 0.7, 0.7, 0.7)
+        end
+    elseif src.summary and src.summary ~= "" then
+        GameTooltip:AddLine(src.summary, 0.8, 0.8, 0.8, true)
+    end
     for _, v in ipairs(src.vendors) do
         local where = v.zone and (v.zone .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "")) or ""
         GameTooltip:AddDoubleLine("  " .. v.name .. (v.faction and (" |cff9d9d9d(" .. v.faction .. ")|r") or ""), where, 1, 1, 1, 0.7, 0.7, 0.7)

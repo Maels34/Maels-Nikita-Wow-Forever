@@ -645,18 +645,44 @@ function CB.RecipeSource(rec)
         r = A.Recipes[rec.id]
     end
     if type(r) ~= "table" then return nil end
-    local out = { type = r.sourceType, summary = r.sourceSummary, patterns = {}, vendors = {} }
+    local out = { type = r.sourceType, summary = r.sourceSummary, patterns = {}, vendors = {}, trainers = {} }
+    -- zone name in the client's language when the map is known, else the book's English one
+    local function Where(npc)
+        local loc = npc and npc.locations and npc.locations[1]
+        if not loc then return nil end
+        local info = loc.mapID and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(loc.mapID)
+        local zone = (info and info.name) or (A.Zones and A.Zones[loc.zoneID] and A.Zones[loc.zoneID].name)
+        return zone, loc.coordinates and loc.coordinates.x, loc.coordinates and loc.coordinates.y
+    end
+    -- trainers: the book lists every one that teaches it; the faction sits in its text ("Name (Alliance)")
+    if A.TrainerTeachings then
+        local mine = UnitFactionGroup and UnitFactionGroup("player")
+        for _, t in pairs(A.TrainerTeachings) do
+            if type(t) == "table" and t.recipeID == rec.id then
+                local npc = A.NPCs and A.NPCs[t.npcID]
+                local name = npc and npc.name or "?"
+                local fac = t.sourceText and t.sourceText:match(name:gsub("%p", "%%%0") .. " %((%a+)%)")
+                if not (fac and mine and fac ~= mine) then
+                    local zone, x, y = Where(npc)
+                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, faction = fac }
+                end
+                out.fee = out.fee or (t.sourceText and t.sourceText:match("trainers ([%dgsc ]-) Skill"))
+            end
+        end
+        table.sort(out.trainers, function(p, q)
+            if (p.faction ~= nil) ~= (q.faction ~= nil) then return p.faction ~= nil end
+            return p.name < q.name
+        end)
+    end
     local pat = {}
     for _, id in ipairs(r.recipeItemIDs or {}) do out.patterns[#out.patterns + 1] = id; pat[id] = true end
     if next(pat) and A.VendorSales then
         for _, v in pairs(A.VendorSales) do
             if type(v) == "table" and pat[v.itemID] and #out.vendors < 4 then
                 local npc = A.NPCs and A.NPCs[v.npcID]
-                local loc = npc and npc.locations and npc.locations[1]
-                local zone = loc and A.Zones and A.Zones[loc.zoneID]
+                local zone, x, y = Where(npc)
                 out.vendors[#out.vendors + 1] = {
-                    name = npc and npc.name or "?", zone = zone and zone.name,
-                    x = loc and loc.coordinates and loc.coordinates.x, y = loc and loc.coordinates and loc.coordinates.y,
+                    name = npc and npc.name or "?", zone = zone, x = x, y = y,
                     cost = v.costCopper, faction = v.faction,
                 }
             end
