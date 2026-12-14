@@ -1435,34 +1435,36 @@ local function Build()
         if frame[k] then frame.cbArt[#frame.cbArt + 1] = frame[k] end
     end
 
-    -- dark close button: a plain cross that turns red on hover
-    local close = frame.CloseButton
-    if close then
-        close.cbArt = {}
-        for _, fn in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
-            local t = close[fn] and close[fn](close)
-            if t then close.cbArt[#close.cbArt + 1] = t end
-        end
-        for _, r in ipairs({ close:GetRegions() }) do
-            if r:IsObjectType("Texture") then close.cbArt[#close.cbArt + 1] = r end
-        end
-        close.cbX = {}
-        for i, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
-            local t = close:CreateTexture(nil, "OVERLAY", nil, 7)
-            t:SetColorTexture(1, 1, 1, 1)
-            t:SetSize(14, 2)
-            t:SetPoint("CENTER")
-            t:SetRotation(rot)
-            close.cbX[i] = t
-        end
-        local function PaintX(hover)
-            local c = hover and { 1, 0.36, 0.3 } or DARK.dim
-            for _, t in ipairs(close.cbX) do t:SetVertexColor(c[1], c[2], c[3]) end
-        end
-        close.cbPaint = PaintX
-        close:HookScript("OnEnter", function() PaintX(true) end)
-        close:HookScript("OnLeave", function() PaintX(false) end)
+    -- dark close button: our own button with a plain cross that turns red on
+    -- hover; the game's red button is hidden while the dark skin is on (fading
+    -- its textures did not work: the game repaints them)
+    local x = CreateFrame("Button", nil, frame)
+    x:SetSize(26, 26)
+    x:SetPoint("TOPRIGHT", 0, 0)
+    x:SetFrameLevel(frame:GetFrameLevel() + 20)
+    x.hl = Flat(x, { 1, 0.36, 0.3, 0.15 }, "BACKGROUND")
+    x.hl:SetAllPoints()
+    x.hl:Hide()
+    x.lines = {}
+    for i, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
+        local t = x:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(13, 2)
+        t:SetPoint("CENTER")
+        t:SetRotation(rot)
+        x.lines[i] = t
     end
+    local function PaintX(hover)
+        local c = hover and { 1, 0.36, 0.3 } or DARK.dim
+        for _, t in ipairs(x.lines) do t:SetVertexColor(c[1], c[2], c[3]) end
+        x.hl:SetShown(hover)
+    end
+    PaintX(false)
+    x:SetScript("OnEnter", function() PaintX(true) end)
+    x:SetScript("OnLeave", function() PaintX(false) end)
+    x:SetScript("OnClick", function() frame:Hide() end)
+    frame.cbClose = x
+    frame.cbBlizzClose = frame.CloseButton or _G.CraftBenchFrameCloseButton
 
     local skinBtn = Btn(frame, "", 150, 22)
     skinBtn:SetPoint("TOPRIGHT", -16, -35)
@@ -1488,12 +1490,8 @@ function CB.ApplySkin()
     for _, f in ipairs(skinned.panels) do PaintPanel(f) end
     for _, b in ipairs(skinned.buttons) do SkinButton(b) end
     for _, sf in ipairs(skinned.scrolls) do SkinScroll(sf) end
-    local close = frame.CloseButton
-    if close and close.cbX then
-        for _, t in ipairs(close.cbArt) do if not tContains(close.cbX, t) then t:SetAlpha(dark and 0 or 1) end end
-        for _, t in ipairs(close.cbX) do t:SetShown(dark) end
-        close.cbPaint(false)
-    end
+    frame.cbClose:SetShown(dark)
+    if frame.cbBlizzClose then frame.cbBlizzClose:SetShown(not dark) end
     for _, a in ipairs(frame.cbArt) do a:SetShown(not dark) end
     frame.cbChrome:SetShown(dark)
     local title = frame.TitleContainer and frame.TitleContainer.TitleText or frame.TitleText
