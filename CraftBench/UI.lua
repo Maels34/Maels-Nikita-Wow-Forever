@@ -791,8 +791,10 @@ local function MakeCmpBlock(parent)
     b.sub:SetTextColor(0.75, 0.68, 0.55)
     b.cost = Text(b, "GameFontHighlightLarge", "RIGHT")
     b.cost:SetPoint("TOPRIGHT", -200, -12)
+    b.total = Text(b, "GameFontHighlight", "RIGHT")
+    b.total:SetPoint("TOPRIGHT", -200, -33)
     b.delta = Text(b, "GameFontNormalSmall", "RIGHT")
-    b.delta:SetPoint("TOPRIGHT", -200, -34)
+    b.delta:SetPoint("TOPRIGHT", -200, -47)
     b.best = b:CreateTexture(nil, "OVERLAY")
     b.best:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
     b.best:SetSize(18, 18)
@@ -871,8 +873,15 @@ local function RenderCompare()
         local who = CB.KnownBy(rec.id)
         b.sub:SetText((en and en ~= CB.Name(rec.out) and ("|cff9d9d9d" .. en .. "|r  ·  ") or "") .. (CB.PROF_NAMES[rec.prof] or "") .. " " .. rec.skill
             .. (#who > 0 and ("  ·  |cff5fe04a" .. T.KNOWN .. "|r") or "") .. (x.miss > 0 and ("  ·  |cffff5b3a" .. T.PRICES_MISSING:format(x.miss) .. "|r") or ""))
-        if qty == 1 then b.cost:SetText(Money(x.unit, x.miss > 0) .. " " .. T.PER_UNIT)
-        else b.cost:SetText("|cffb0a080" .. T.TOTAL_X:format(qty) .. "|r " .. Money(x.total, x.miss > 0)) end
+        -- big line: left to buy (stock deducted); small line: total without stock
+        local totalTxt = "|cffb0a080" .. T.TOTAL_X:format(qty) .. "|r " .. Money(x.total, x.miss > 0)
+        if db.useInv then
+            b.cost:SetText("|cffb0a080" .. T.TO_SPEND .. "|r " .. Money(x.inv, x.miss > 0))
+            b.total:SetText(totalTxt)
+        else
+            b.cost:SetText(totalTxt)
+            b.total:SetText("")
+        end
         local isBest = best and x.miss == 0 and x.unit == best and #res > 1
         b.best:SetShown(isBest)
         if isBest then b.delta:SetText("|cffffd100" .. T.BEST .. "|r")
@@ -922,7 +931,7 @@ local function RenderCompare()
         b.info:SetPoint("TOPLEFT", 58, -84 - legendH)
         local sell = CB.SellPrice(rec.out)
         b.info:SetText((qty > 1 and (Money(x.unit, x.miss > 0) .. " " .. T.PER_UNIT .. "     ") or "")
-            .. T.WITH_INV .. " : " .. Money(x.inv) .. "     " .. T.VENDOR_SELL .. " : " .. Money(sell and sell * qty)
+            .. T.VENDOR_SELL .. " : " .. Money(sell and sell * qty)
             .. "     " .. T.IN_BAGS .. " : " .. (own[rec.out] or 0))
         b.resale:ClearAllPoints()
         b.resale:SetPoint("TOPLEFT", 58, -102 - legendH)
