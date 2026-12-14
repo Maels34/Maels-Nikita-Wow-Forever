@@ -36,6 +36,7 @@ local T = FR and {
     PROF_TIP = "Ouvrir l'établi avec cette recette",
     STOCK_TIP = "Stock", BAGS = "Sacs", BANK = "Banque", YOU = "toi", USED = "Utilisé pour cette liste : %d", STOCK_FMT = "sacs (ailleurs)", NONE_OWNED = "Aucun exemplaire",
     SKILL = "%s %d",
+    SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
 } or {
     TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices",
     SEARCH = "Recipe (English or French)…",
@@ -65,6 +66,7 @@ local T = FR and {
     PROF_TIP = "Open the craft bench with this recipe",
     STOCK_TIP = "Stock", BAGS = "Bags", BANK = "Bank", YOU = "you", USED = "Used for this list: %d", STOCK_FMT = "bags (elsewhere)", NONE_OWNED = "None owned",
     SKILL = "%s %d",
+    SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
 }
 
 local db -- CraftBenchDB, set on login
@@ -90,10 +92,90 @@ local function Text(parent, font, justify)
     return t
 end
 
+--------------------------------------------------------------------------------
+-- Skins: "classic" (the game's own frames, parchment gold) or "dark" (flat dark
+-- look of GatherMate Forever's settings window: dark cards, 1-pixel borders,
+-- green-to-gold accent). Every skinnable piece registers itself here when it
+-- is created, so switching repaints the whole window without a /reload.
+--------------------------------------------------------------------------------
+
+local DARK = {
+    window = { 0.063, 0.065, 0.078, 0.97 },
+    side = { 0.047, 0.049, 0.059, 1 },
+    card = { 0.098, 0.100, 0.120, 0.97 },
+    cardLine = { 0.18, 0.18, 0.22, 1 },
+    field = { 0.13, 0.135, 0.16, 1 },
+    text = { 0.92, 0.92, 0.94 },
+    dim = { 0.60, 0.61, 0.66 },
+    accentA = { 0.29, 0.78, 0.50 },   -- leaf green
+    accentB = { 0.96, 0.76, 0.29 },   -- ore gold
+}
+local skinned = { panels = {}, buttons = {}, tabs = {} }
+local function IsDark() return db and db.skin == "dark" end
+
+local function Flat(parent, color, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+    t:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    return t
+end
+
+-- 1-pixel frame; returns the four edges with :SetColor and :SetShown
+local function Edges(frame, color)
+    local e = {}
+    for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT", 0 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0 },
+        { "TOPLEFT", "BOTTOMLEFT", 1 }, { "TOPRIGHT", "BOTTOMRIGHT", 1 } }) do
+        local t = Flat(frame, color, "BORDER")
+        t:SetPoint(p[1]); t:SetPoint(p[2])
+        if p[3] == 1 then t:SetWidth(1) else t:SetHeight(1) end
+        e[i] = t
+    end
+    function e:SetColor(c, a) for _, t in ipairs(self) do t:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1) end end
+    function e:SetShown(v) for _, t in ipairs(self) do t:SetShown(v) end end
+    return e
+end
+
+local function Accent(t, horizontal)
+    t:SetColorTexture(1, 1, 1, 1)
+    local a, b = DARK.accentA, DARK.accentB
+    if t.SetGradient and CreateColor then
+        t:SetGradient(horizontal and "HORIZONTAL" or "VERTICAL", CreateColor(a[1], a[2], a[3], 1), CreateColor(b[1], b[2], b[3], 1))
+    else
+        t:SetColorTexture(a[1], a[2], a[3], 1)
+    end
+end
+
+local function SkinButton(b)
+    local dark = IsDark()
+    if not b.cbFill then
+        b.cbFill = Flat(b, DARK.field, "BACKGROUND", 1)
+        b.cbFill:SetAllPoints()
+        b.cbEdge = Edges(b, DARK.cardLine)
+        b.cbArt = {}
+        for _, k in ipairs({ "Left", "Middle", "Right" }) do if b[k] then b.cbArt[#b.cbArt + 1] = b[k] end end
+        for _, fn in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
+            local t = b[fn] and b[fn](b)
+            if t then b.cbArt[#b.cbArt + 1] = t end
+        end
+        b:HookScript("OnEnter", function(self) if IsDark() then self.cbEdge:SetColor(DARK.accentA) end end)
+        b:HookScript("OnLeave", function(self) if IsDark() then self.cbEdge:SetColor(DARK.cardLine) end end)
+    end
+    for _, t in ipairs(b.cbArt) do t:SetAlpha(dark and 0 or 1) end
+    b.cbFill:SetShown(dark)
+    b.cbEdge:SetShown(dark)
+    b.cbEdge:SetColor(DARK.cardLine)
+    local fs = b:GetFontString()
+    if fs then
+        if dark then fs:SetTextColor(DARK.text[1], DARK.text[2], DARK.text[3])
+        else fs:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b) end
+    end
+end
+
 local function Btn(parent, label, w, h)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(w or 80, h or 22)
     b:SetText(label)
+    skinned.buttons[#skinned.buttons + 1] = b
+    if db then SkinButton(b) end
     return b
 end
 
@@ -192,15 +274,35 @@ local function Pool(make)
     return p
 end
 
-local function Panel(parent)
+local CLASSIC_BACKDROP = {
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+local DARK_BACKDROP = { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
+
+-- highlight: nil, or "best" for the cheapest comparison card
+local function PaintPanel(f)
+    local mode = IsDark() and "dark" or "classic"
+    if f.cbMode ~= mode then f:SetBackdrop(mode == "dark" and DARK_BACKDROP or CLASSIC_BACKDROP); f.cbMode = mode end
+    if mode == "dark" then
+        local c = DARK.card
+        f:SetBackdropColor(c[1], c[2], c[3], c[4])
+        local e = f.cbHighlight == "best" and DARK.accentB or DARK.cardLine
+        f:SetBackdropBorderColor(e[1], e[2], e[3], 1)
+    else
+        local c = f.cbBg or { 0.06, 0.04, 0.02, 0.85 }
+        f:SetBackdropColor(c[1], c[2], c[3], c[4])
+        if f.cbHighlight == "best" then f:SetBackdropBorderColor(1, 0.82, 0, 1)
+        else f:SetBackdropBorderColor(0.75, 0.6, 0.3, 1) end
+    end
+end
+
+local function Panel(parent, bg)
     local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    f:SetBackdropColor(0.06, 0.04, 0.02, 0.85)
-    f:SetBackdropBorderColor(0.75, 0.6, 0.3, 1)
+    f.cbBg = bg
+    skinned.panels[#skinned.panels + 1] = f
+    PaintPanel(f)
     return f
 end
 
@@ -857,8 +959,7 @@ local PAL = { { 0.91, 0.71, 0.22 }, { 0.24, 0.61, 1 }, { 0.71, 0.36, 1 }, { 0.12
     { 1, 0.36, 0.23 }, { 0.25, 0.78, 0.92 }, { 0.96, 0.55, 0.73 }, { 0.78, 0.61, 0.43 }, { 0.62, 0.62, 0.62 } }
 
 local function MakeCmpBlock(parent)
-    local b = Panel(parent)
-    b:SetBackdropColor(0.12, 0.08, 0.04, 0.9)
+    local b = Panel(parent, { 0.12, 0.08, 0.04, 0.9 })
     b:SetWidth(920)
     b.icon = IconButton(b, 40)
     b.icon:SetPoint("TOPLEFT", 10, -10)
@@ -976,7 +1077,8 @@ local function RenderCompare()
         -- the gap goes on the "total" line, so nothing sits on top of the bar
         if db.useInv then b.total:SetText(totalTxt .. (delta ~= "" and ("   " .. delta) or ""))
         else b.total:SetText(delta) end
-        b:SetBackdropBorderColor(isBest and 1 or 0.75, isBest and 0.82 or 0.6, isBest and 0 or 0.3, 1)
+        b.cbHighlight = isBest and "best" or nil
+        PaintPanel(b)
         b.rm:SetScript("OnClick", function() ToggleCmp(rec.id) end)
         b.add:SetScript("OnClick", function() AddToList(rec.id) end)
         -- stacked bar + legend
@@ -1208,6 +1310,7 @@ end
 local function SetPage(i)
     page = i
     PanelTemplates_SetTab(frame, i)
+    if CB.ApplySkin then CB.ApplySkin() end
     for k, pg in ipairs(pages) do pg:SetShown(k == i) end
     if search and search.Instructions then
         search.Instructions:SetText(i == 2 and (FR and "Ajouter au comparateur…" or "Add to comparison…") or T.SEARCH)
@@ -1257,10 +1360,83 @@ local function Build()
         if i == 1 then tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
         else tab:SetPoint("LEFT", _G["CraftBenchFrameTab" .. (i - 1)], "RIGHT", -14, 0) end
         tab:SetScript("OnClick", function() SetPage(i) end)
+        tab.cbArt = {}
+        for _, r in ipairs({ tab:GetRegions() }) do
+            if r:IsObjectType("Texture") then tab.cbArt[#tab.cbArt + 1] = r end
+        end
+        tab.cbFill = Flat(tab, DARK.side, "BACKGROUND", 1)
+        tab.cbFill:SetPoint("TOPLEFT", 6, -2); tab.cbFill:SetPoint("BOTTOMRIGHT", -6, 4)
+        tab.cbLine = tab:CreateTexture(nil, "ARTWORK")
+        tab.cbLine:SetPoint("BOTTOMLEFT", tab.cbFill, "BOTTOMLEFT"); tab.cbLine:SetPoint("BOTTOMRIGHT", tab.cbFill, "BOTTOMRIGHT")
+        tab.cbLine:SetHeight(2)
+        Accent(tab.cbLine, true)
+        skinned.tabs[i] = tab
         if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
     end
     PanelTemplates_SetNumTabs(frame, 3)
+
+    -- dark chrome: own background, title bar and accent line over the game's frame art
+    local chrome = CreateFrame("Frame", nil, frame)
+    chrome:SetAllPoints()
+    chrome:SetFrameLevel(frame:GetFrameLevel())
+    chrome.bg = Flat(chrome, DARK.window, "BACKGROUND")
+    chrome.bg:SetAllPoints()
+    chrome.bar = Flat(chrome, DARK.side, "BORDER")
+    chrome.bar:SetPoint("TOPLEFT"); chrome.bar:SetPoint("TOPRIGHT"); chrome.bar:SetHeight(26)
+    chrome.line = chrome:CreateTexture(nil, "ARTWORK")
+    chrome.line:SetPoint("TOPLEFT", chrome.bar, "BOTTOMLEFT"); chrome.line:SetPoint("TOPRIGHT", chrome.bar, "BOTTOMRIGHT")
+    chrome.line:SetHeight(2)
+    Accent(chrome.line, true)
+    chrome.edge = Edges(chrome, DARK.cardLine)
+    frame.cbChrome = chrome
+    frame.cbArt = {}
+    for _, k in ipairs({ "NineSlice", "Bg", "TopTileStreaks", "Inset", "PortraitContainer", "portrait", "PortraitFrame" }) do
+        if frame[k] then frame.cbArt[#frame.cbArt + 1] = frame[k] end
+    end
+
+    local skinBtn = Btn(frame, "", 150, 22)
+    skinBtn:SetPoint("TOPRIGHT", -16, -35)
+    skinBtn:SetScript("OnClick", function()
+        db.skin = IsDark() and "classic" or "dark"
+        CB.ApplySkin()
+    end)
+    skinBtn:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT"); GameTooltip:AddLine(T.SKIN_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    skinBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.cbSkinBtn = skinBtn
+    atrNote:ClearAllPoints()
+    atrNote:SetPoint("RIGHT", skinBtn, "LEFT", -10, 0)
+
+    CB.ApplySkin()
     frame:SetScript("OnShow", function() CB.Changed() end)
+end
+
+function CB.ApplySkin()
+    if not frame then return end
+    local dark = IsDark()
+    for _, f in ipairs(skinned.panels) do PaintPanel(f) end
+    for _, b in ipairs(skinned.buttons) do SkinButton(b) end
+    for _, a in ipairs(frame.cbArt) do a:SetShown(not dark) end
+    frame.cbChrome:SetShown(dark)
+    local title = frame.TitleContainer and frame.TitleContainer.TitleText or frame.TitleText
+    if title then
+        if dark then title:SetTextColor(DARK.text[1], DARK.text[2], DARK.text[3])
+        else title:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b) end
+    end
+    for i, tab in ipairs(skinned.tabs) do
+        for _, t in ipairs(tab.cbArt) do t:SetAlpha(dark and 0 or 1) end
+        tab.cbFill:SetShown(dark)
+        tab.cbLine:SetShown(dark and i == page)
+        local fs = tab:GetFontString()
+        if fs then
+            local c
+            if dark then c = i == page and DARK.text or DARK.dim
+            else c = i == page and { 1, 1, 1 } or { NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b } end
+            fs:SetTextColor(c[1], c[2], c[3])
+        end
+    end
+    frame.cbSkinBtn:SetText(T.SKIN:format(T.SKINS[dark and "dark" or "classic"]))
 end
 
 function CB.IsShown() return frame and frame:IsShown() end
@@ -1415,6 +1591,11 @@ SLASH_CRAFTBENCH1 = "/etabli"
 SLASH_CRAFTBENCH2 = "/craftbench"
 SlashCmdList.CRAFTBENCH = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "skin" or msg == "apparence" then
+        db.skin = db.skin == "dark" and "classic" or "dark"
+        if CB.ApplySkin then CB.ApplySkin() end
+        return
+    end
     if msg == "bouton" or msg == "button" then
         db.minimap.hide = not db.minimap.hide
         if mm then mm:SetShown(not db.minimap.hide) end

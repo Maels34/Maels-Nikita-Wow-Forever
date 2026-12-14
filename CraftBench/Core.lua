@@ -62,6 +62,7 @@ local DEFAULTS = {
     useInv = true,
     prof = 197,        -- profession shown in the search
     minimap = { angle = 200 },
+    skin = "classic",  -- "classic" | "dark"
 }
 
 local function CopyDefaults(dst, src)
