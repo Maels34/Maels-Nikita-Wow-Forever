@@ -4,7 +4,7 @@
 ## Notes: Material cost of any craft from Auctionator prices, with your bags and bank deducted. Search in English or French, crafting tree, comparison.
 ## Notes-frFR: Coût en matériaux de chaque fabrication d'après les prix Auctionator, en déduisant tes sacs et ta banque. Recherche en français ou en anglais, arbre de fabrication, comparaison.
 ## Author: Maels Nikita
-## Version: 1.7.1
+## Version: 1.7.2
 ## Category: Professions
 ## Category-frFR: Métiers
 ## IconTexture: Interface\Icons\Trade_Tailoring

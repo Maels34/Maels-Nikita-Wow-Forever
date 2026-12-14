@@ -19,6 +19,7 @@ local T = FR and {
     COL_ITEM = "Composant", COL_NEED = "Besoin", COL_STOCK = "Stock", COL_GET = "À obtenir", COL_UNIT = "Prix unit.", COL_COST = "Coût",
     TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
     MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
+    CLEAR = "Vider la liste", CLEAR_ASK = "Vider la liste de fabrication (%d recette(s)) ?", CLEAR_DONE = "Liste de fabrication vidée.",
     ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
     BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", SEE_BELOW = "voir dessous", VS_BUY_L = "Acheter :", VS_CRAFT_L = "Fabriquer :", VS_CRAFT = "fabriquer économise %s (%d %%)", VS_BUY = "acheter économise %s (%d %%)", VS_SAME = "même prix", COL_SHORT = "Manque", SHORT = "manque %d", ENOUGH = "suffisant", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
     SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
@@ -55,6 +56,7 @@ local T = FR and {
     COL_ITEM = "Reagent", COL_NEED = "Need", COL_STOCK = "Stock", COL_GET = "To get", COL_UNIT = "Unit price", COL_COST = "Cost",
     TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
     MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
+    CLEAR = "Clear the list", CLEAR_ASK = "Clear the crafting list (%d recipe(s))?", CLEAR_DONE = "Crafting list cleared.",
     ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
     BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", SEE_BELOW = "see below", VS_BUY_L = "Buy:", VS_CRAFT_L = "Craft:", VS_CRAFT = "crafting saves %s (%d%%)", VS_BUY = "buying saves %s (%d%%)", VS_SAME = "same price", COL_SHORT = "Missing", SHORT = "%d missing", ENOUGH = "enough", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
     SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
@@ -912,6 +914,22 @@ local function BuildBench(p)
         local ok, n = CB.MakeShoppingList(plan)
         if ok then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_DONE:format(L.TITLE, n))
         else print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_NONE) end
+    end)
+    -- empties the whole crafting list, after a confirmation
+    StaticPopupDialogs.CRAFTBENCH_CLEAR = {
+        text = "%s", button1 = YES, button2 = NO,
+        hideOnEscape = true, timeout = 0, whileDead = true, showAlert = true,
+        OnAccept = function()
+            wipe(db.list)
+            print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CLEAR_DONE)
+            CB.Changed()
+        end,
+    }
+    bench.clear = Btn(right, T.CLEAR, 130, 24)
+    bench.clear:SetPoint("RIGHT", bench.atr, "LEFT", -6, 0)
+    bench.clear:SetScript("OnClick", function()
+        if #db.list == 0 then return end
+        StaticPopup_Show("CRAFTBENCH_CLEAR", T.CLEAR_ASK:format(#db.list))
     end)
 end
 
