@@ -20,7 +20,7 @@ local T = FR and {
     TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
     MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
     ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
-    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité",
+    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", TOTAL_X = "Total ×%d :", TO_SPEND = "Reste à acheter :",
     SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
     MODE = { auto = "Le moins cher", buy = "Toujours acheter", craft = "Toujours fabriquer" },
     MODE_TIP = "Clic : changer acheter / fabriquer",
@@ -49,7 +49,7 @@ local T = FR and {
     TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
     MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
     ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
-    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit",
+    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", TOTAL_X = "Total ×%d:", TO_SPEND = "Left to buy:",
     SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
     MODE = { auto = "Cheapest", buy = "Always buy", craft = "Always craft" },
     MODE_TIP = "Click: switch buy / craft",
@@ -124,7 +124,6 @@ local function StockTip(owner, id, used)
         GameTooltip:AddDoubleLine(who, table.concat(parts, "  ·  "), 1, 1, 1, 1, 1, 1)
     end
     if used and used > 0 then GameTooltip:AddLine(" "); GameTooltip:AddLine(T.USED:format(used), 0.37, 0.88, 0.29) end
-    GameTooltip:AddLine(T.STOCK_FMT, 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
 
@@ -434,7 +433,7 @@ local NODE_TAG = {
 
 local function MakeCraftRow(parent)
     local r = CreateFrame("Frame", nil, parent)
-    r:SetSize(404, 62)
+    r:SetSize(404, 96)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(1, 0.85, 0.5, 0.06)
@@ -442,21 +441,23 @@ local function MakeCraftRow(parent)
     r.icon:SetPoint("TOPLEFT", 4, -4)
     r.name = Text(r, "GameFontNormal")
     r.name:SetPoint("TOPLEFT", 48, -5)
-    r.name:SetWidth(220)
+    r.name:SetWidth(320)
     r.sub = Text(r, "GameFontHighlightSmall")
     r.sub:SetPoint("TOPLEFT", 48, -21)
-    r.sub:SetWidth(250)
+    r.sub:SetWidth(340)
     r.sub:SetTextColor(0.75, 0.68, 0.55)
+    r.sub2 = Text(r, "GameFontHighlightSmall")
+    r.sub2:SetPoint("TOPLEFT", 48, -35)
+    r.sub2:SetWidth(340)
+    r.sub2:SetTextColor(0.75, 0.68, 0.55)
     r.del = CreateFrame("Button", nil, r, "UIPanelCloseButton")
     r.del:SetSize(24, 24)
     r.del:SetPoint("TOPRIGHT", 0, 0)
-    r.cost = Text(r, "GameFontHighlight", "RIGHT")
-    r.cost:SetPoint("TOPRIGHT", -28, -6)
-    r.unit = Text(r, "GameFontHighlightSmall", "RIGHT")
-    r.unit:SetPoint("TOPRIGHT", -28, -22)
-    r.unit:SetTextColor(0.75, 0.68, 0.55)
+    r.cost = Text(r, "GameFontHighlight")
+    r.cost:SetPoint("TOPLEFT", 48, -79)
+    r.cost:SetWidth(350)
     r.minus = Btn(r, "-", 22, 20)
-    r.minus:SetPoint("TOPLEFT", 48, -38)
+    r.minus:SetPoint("TOPLEFT", 48, -54)
     r.qty = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
     r.qty:SetSize(38, 18)
     r.qty:SetPoint("LEFT", r.minus, "RIGHT", 8, 0)
@@ -639,10 +640,16 @@ local function RenderBench()
             else parts[#parts + 1] = T.UNKNOWN end
             local s = CB.Skill(rec.prof)
             if s and s < rec.skill then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
-            if miss > 0 then parts[#parts + 1] = "|cffff5b3a" .. T.PRICES_MISSING:format(miss) .. "|r" end
             r.sub:SetText(table.concat(parts, "  ·  "))
-            r.cost:SetText(Money(plan.total, plan.roots[1] and plan.roots[1].missing))
-            r.unit:SetText(Money(unit, miss > 0) .. " " .. T.PER_UNIT)
+            r.sub2:SetText(Money(unit, miss > 0) .. " " .. T.PER_UNIT .. (miss > 0 and ("  ·  |cffff5b3a" .. T.PRICES_MISSING:format(miss) .. "|r") or ""))
+            -- line 1: full cost of the quantity; line 2: what is left to spend once the stock is used
+            local full = db.useInv and CB.Plan({ { id = rec.id, qty = e.qty } }, false) or plan
+            local fmiss = full.roots[1] and full.roots[1].missing
+            local line = "|cffb0a080" .. T.TOTAL_X:format(e.qty) .. "|r " .. Money(full.total, fmiss)
+            if db.useInv and full.total - plan.total >= 1 then
+                line = line .. "    |cffb0a080" .. T.TO_SPEND .. "|r " .. Money(plan.total, plan.roots[1] and plan.roots[1].missing)
+            end
+            r.cost:SetText(line)
             r.qty:SetText(tostring(e.qty))
             r.qty:SetScript("OnEnterPressed", function(self) e.qty = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); self:ClearFocus(); CB.Changed() end)
             r.qty:SetScript("OnEditFocusLost", function(self) local v = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); if v ~= e.qty then e.qty = v; CB.Changed() end end)
@@ -653,7 +660,7 @@ local function RenderBench()
             r.tree:SetText((bench.open[rec.id] and "- " or "+ ") .. T.TREE)
             r.cmp:SetScript("OnClick", function() ToggleCmp(rec.id) end)
             r.cmp:SetText((InCmp(rec.id) and "|cff5fe04a" or "") .. T.CMP)
-            y = y - 64
+            y = y - 98
             if bench.open[rec.id] and plan.roots[1] then
                 local function Walk(node, depth)
                     for _, k in ipairs(node.kids or {}) do
