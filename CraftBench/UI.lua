@@ -110,7 +110,7 @@ local DARK = {
     accentA = { 0.29, 0.78, 0.50 },   -- leaf green
     accentB = { 0.96, 0.76, 0.29 },   -- ore gold
 }
-local skinned = { panels = {}, buttons = {}, tabs = {}, scrolls = {} }
+local skinned = { panels = {}, buttons = {}, tabs = {}, scrolls = {}, crosses = {} }
 local function IsDark() return db and db.skin == "dark" end
 
 local function Flat(parent, color, layer, sub)
@@ -168,6 +168,47 @@ local function SkinButton(b)
         if dark then fs:SetTextColor(DARK.text[1], DARK.text[2], DARK.text[3])
         else fs:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b) end
     end
+end
+
+-- A remove/close cross: the game's red button in the classic skin, a flat
+-- grey cross (red on hover) in the dark one. Scripts go on the returned button;
+-- the game's button, shown on top in the classic skin, just clicks it.
+local function SkinCross(b)
+    local dark = IsDark()
+    b.blizz:SetShown(not dark)
+    for _, t in ipairs(b.lines) do t:SetShown(dark) end
+    b.hl:Hide()
+end
+
+local function CrossButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.hl = Flat(b, { 1, 0.36, 0.3, 0.15 }, "BACKGROUND")
+    b.hl:SetAllPoints()
+    b.lines = {}
+    for i, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(size * 0.5, 2)
+        t:SetPoint("CENTER")
+        t:SetRotation(rot)
+        t:SetVertexColor(DARK.dim[1], DARK.dim[2], DARK.dim[3])
+        b.lines[i] = t
+    end
+    local function Paint(hover)
+        if not IsDark() then return end
+        local c = hover and { 1, 0.36, 0.3 } or DARK.dim
+        for _, t in ipairs(b.lines) do t:SetVertexColor(c[1], c[2], c[3]) end
+        b.hl:SetShown(hover)
+    end
+    b:SetScript("OnEnter", function() Paint(true) end)
+    b:SetScript("OnLeave", function() Paint(false) end)
+    b.blizz = CreateFrame("Button", nil, b, "UIPanelCloseButton")
+    b.blizz:SetAllPoints()
+    b.blizz:SetScript("OnClick", function() b:Click() end)
+    skinned.crosses[#skinned.crosses + 1] = b
+    if db then SkinCross(b) end
+    return b
 end
 
 local function Btn(parent, label, w, h)
@@ -607,7 +648,7 @@ local function MakeCraftRow(parent)
     r.sub2:SetPoint("TOPLEFT", 48, -35)
     r.sub2:SetWidth(340)
     r.sub2:SetTextColor(0.75, 0.68, 0.55)
-    r.del = CreateFrame("Button", nil, r, "UIPanelCloseButton")
+    r.del = CrossButton(r, 24)
     r.del:SetSize(24, 24)
     r.del:SetPoint("TOPRIGHT", 0, 0)
     r.cost = Text(r, "GameFontHighlight")
@@ -1490,6 +1531,7 @@ function CB.ApplySkin()
     for _, f in ipairs(skinned.panels) do PaintPanel(f) end
     for _, b in ipairs(skinned.buttons) do SkinButton(b) end
     for _, sf in ipairs(skinned.scrolls) do SkinScroll(sf) end
+    for _, c in ipairs(skinned.crosses) do SkinCross(c) end
     frame.cbClose:SetShown(dark)
     if frame.cbBlizzClose then frame.cbBlizzClose:SetShown(not dark) end
     for _, a in ipairs(frame.cbArt) do a:SetShown(not dark) end
