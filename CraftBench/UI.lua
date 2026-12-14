@@ -529,7 +529,9 @@ function CB.ApplySkin()
     end
     -- dark: no portrait, the side menu takes the left; classic: the game's frame
     local off = dark and SIDE_W or 0
-    frame:SetWidth(W + off)
+    -- dark: even margins around the fixed-size page panels (no bottom tabs to
+    -- leave room for, the side menu replaces the portrait)
+    frame:SetSize(W + off + (dark and 13 or 0), dark and H - 35 or H)
     search:ClearAllPoints()
     search:SetPoint("TOPLEFT", dark and (off + 18) or 78, -32)
     for _, pg in ipairs(pages) do
