@@ -1666,7 +1666,7 @@ end
 --------------------------------------------------------------------------------
 
 local tr -- the window
-local TR_W, TR_MAXH = 310, 440
+local TR_W, TR_MAXH = 350, 440
 
 local function TrackerSearch(text)
     local out, seen = {}, {}
@@ -1709,7 +1709,7 @@ end
 
 local function TrRow(parent)
     local r = CreateFrame("Frame", nil, parent)
-    r:SetSize(TR_W - 24, 22)
+    r:SetSize(TR_W - 34, 22) -- same width as the scroll child, or the right side is clipped
     r.check = r:CreateTexture(nil, "ARTWORK")
     r.check:SetSize(14, 14)
     r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
@@ -1738,7 +1738,7 @@ local function TrRow(parent)
         local x = (depth or 0) * 16
         self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 2 + x, 0)
         self.name:ClearAllPoints(); self.name:SetPoint("LEFT", 24 + x, 0)
-        self.name:SetWidth(isRec and (150 - x) or (190 - x))
+        self.name:SetWidth(isRec and (TR_W - 34 - 24 - x - 100) or (TR_W - 34 - 24 - x - 74))
         self.check:ClearAllPoints(); self.check:SetPoint("RIGHT", self.icon, "LEFT", -1, 0)
     end
     return r
