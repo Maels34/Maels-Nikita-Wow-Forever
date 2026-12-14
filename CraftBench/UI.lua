@@ -20,7 +20,7 @@ local T = FR and {
     TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
     MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
     ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
-    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", COL_SHORT = "Manque", SHORT = "manque %d", ENOUGH = "suffisant", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
+    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", SEE_BELOW = "voir dessous", VS_BUY_L = "Acheter :", VS_CRAFT_L = "Fabriquer :", VS_CRAFT = "fabriquer économise %s (%d %%)", VS_BUY = "acheter économise %s (%d %%)", VS_SAME = "même prix", COL_SHORT = "Manque", SHORT = "manque %d", ENOUGH = "suffisant", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
     SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
     MODE = { auto = "Le moins cher", buy = "Toujours acheter", craft = "Toujours fabriquer" },
     MODE_TIP = "Clic : changer acheter / fabriquer",
@@ -49,7 +49,7 @@ local T = FR and {
     TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
     MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
     ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
-    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", COL_SHORT = "Missing", SHORT = "%d missing", ENOUGH = "enough", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
+    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", SEE_BELOW = "see below", VS_BUY_L = "Buy:", VS_CRAFT_L = "Craft:", VS_CRAFT = "crafting saves %s (%d%%)", VS_BUY = "buying saves %s (%d%%)", VS_SAME = "same price", COL_SHORT = "Missing", SHORT = "%d missing", ENOUGH = "enough", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
     SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
     MODE = { auto = "Cheapest", buy = "Always buy", craft = "Always craft" },
     MODE_TIP = "Click: switch buy / craft",
@@ -514,26 +514,29 @@ local function MakeShopRow(parent)
     r:SetSize(500, 34)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
-    r.icon = IconButton(r, 26)
-    r.icon:SetPoint("LEFT", 4, 0)
-    r.name = Text(r, "GameFontHighlight")
-    r.name:SetPoint("TOPLEFT", 36, -3)
-    r.name:SetWidth(140)
-    r.en = Text(r, "GameFontDisableSmall")
-    r.en:SetPoint("BOTTOMLEFT", 36, 3)
-    r.en:SetWidth(140)
-    r.need = Text(r, "GameFontHighlight", "RIGHT")
+    -- main line (34 px); a craftable material gets a second line with buy vs craft
+    local m = CreateFrame("Frame", nil, r)
+    m:SetPoint("TOPLEFT")
+    m:SetSize(500, 34)
+    r.m = m
+    r.tree = m:CreateTexture(nil, "ARTWORK")
+    r.tree:SetColorTexture(0.75, 0.6, 0.3, 0.6)
+    r.tree:SetSize(10, 1)
+    r.icon = IconButton(m, 26)
+    r.name = Text(m, "GameFontHighlight")
+    r.en = Text(m, "GameFontDisableSmall")
+    r.need = Text(m, "GameFontHighlight", "RIGHT")
     r.need:SetPoint("LEFT", 176, 0); r.need:SetWidth(34)
-    r.stock = StockButton(r, 54)
+    r.stock = StockButton(m, 54)
     r.stock:SetPoint("LEFT", 212, 0)
-    r.get = CreateFrame("Button", nil, r)
+    r.get = CreateFrame("Button", nil, m)
     r.get:SetSize(72, 30)
     r.get:SetPoint("LEFT", 266, 0)
     r.get.text = Text(r.get, "GameFontHighlightSmall", "RIGHT")
     r.get.text:SetAllPoints()
     r.get.text:SetWordWrap(true)
     r.get:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    r.price = CreateFrame("Button", nil, r)
+    r.price = CreateFrame("Button", nil, m)
     r.price:SetSize(80, 30)
     r.price:SetPoint("LEFT", 342, 0)
     r.price.text = Text(r.price, "GameFontHighlightSmall", "RIGHT")
@@ -541,9 +544,20 @@ local function MakeShopRow(parent)
     r.price.src = Text(r.price, "GameFontDisableSmall", "RIGHT")
     r.price.src:SetPoint("BOTTOMRIGHT", 0, 2)
     r.price:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    r.cost = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.cost = Text(m, "GameFontHighlightSmall", "RIGHT")
     r.cost:SetPoint("RIGHT", -4, 0)
     r.cost:SetWidth(80)
+    r.vs = Text(r, "GameFontHighlightSmall")
+    r.vs:SetPoint("TOPLEFT", 36, -33)
+    r.vs:SetWidth(460)
+    function r:Indent(depth)
+        local x = depth * 16
+        self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 4 + x, 0)
+        self.icon:SetSize(depth > 0 and 20 or 26, depth > 0 and 20 or 26)
+        self.name:ClearAllPoints(); self.name:SetPoint("TOPLEFT", 36 + x, -3); self.name:SetWidth(140 - x)
+        self.en:ClearAllPoints(); self.en:SetPoint("BOTTOMLEFT", 36 + x, 3); self.en:SetWidth(140 - x)
+        self.tree:ClearAllPoints(); self.tree:SetPoint("LEFT", x - 8, 0); self.tree:SetShown(depth > 0)
+    end
     return r
 end
 
@@ -700,28 +714,49 @@ local function RenderBench()
     end
     child:SetHeight(math.max(10, -y))
 
-    -- shopping list
+    -- shopping list: what the recipes need directly, and under a material you
+    -- craft (bolts…) the materials it takes, like the crafting tree
     local plan = CB.Plan(db.list, db.useInv)
-    local rows = {}
-    for id, a in pairs(plan.agg) do
-        if a.buy > 0 or a.stock > 0 or (a.craft > 0 and CB.makers[id]) then
-            a.id = id
-            rows[#rows + 1] = a
-        end
+    for id, a in pairs(plan.agg) do a.id = id end
+    local function shown(a) return a.buy > 0 or a.stock > 0 or a.craft > 0 or CB.Craftable(a.id) end
+    local function order(list)
+        table.sort(list, function(a, b)
+            if (a.craft > 0) ~= (b.craft > 0) then return a.craft > 0 end
+            if a.cost ~= b.cost then return a.cost > b.cost end
+            return a.id < b.id
+        end)
+        return list
     end
-    table.sort(rows, function(a, b)
-        if (a.craft > 0) ~= (b.craft > 0) then return a.craft > 0 end
-        if a.cost ~= b.cost then return a.cost > b.cost end
-        return a.id < b.id
-    end)
+    local rows, placed = {}, {}
+    local function add(a, depth)
+        if placed[a.id] then return end
+        placed[a.id] = true
+        rows[#rows + 1] = { a = a, depth = depth }
+        if depth >= 2 then return end
+        local kids = {}
+        for _, k in pairs(plan.agg) do
+            if not k.direct and k.parents[a.id] and not placed[k.id] and shown(k) then kids[#kids + 1] = k end
+        end
+        for _, k in ipairs(order(kids)) do add(k, depth + 1) end
+    end
+    local tops = {}
+    for _, a in pairs(plan.agg) do if a.direct and shown(a) then tops[#tops + 1] = a end end
+    for _, a in ipairs(order(tops)) do add(a, 0) end
+    -- anything left (needed only through a deeper material)
+    local rest = {}
+    for _, a in pairs(plan.agg) do if not placed[a.id] and shown(a) then rest[#rest + 1] = a end end
+    for _, a in ipairs(order(rest)) do add(a, 0) end
+
     local sc = bench.shopScroll.child
-    local sy, missing = 0, 0
+    local sy, missing, band = 0, 0, 0
     bench.shopEmpty:SetShown(#db.list == 0)
-    for i, a in ipairs(rows) do
-        local id = a.id
+    for _, row in ipairs(rows) do
+        local a, id = row.a, row.a.id
+        if row.depth == 0 then band = band + 1 end
         local r = bench.shopPool:Get(sc)
         r:SetPoint("TOPLEFT", 0, sy)
-        r.bg:SetColorTexture(1, 0.85, 0.5, i % 2 == 0 and 0.05 or 0)
+        r.bg:SetColorTexture(1, 0.85, 0.5, band % 2 == 0 and 0.05 or 0)
+        r:Indent(row.depth)
         r.icon:SetItem(id)
         r.name:SetText(CB.ColorName(id))
         local en = CB.EnName(id)
@@ -730,6 +765,7 @@ local function RenderBench()
         r.stock.text:SetText(StockText(id))
         local used = db.useInv and a.stock or 0
         r.stock:SetScript("OnEnter", function(self) StockTip(self, id, used) end)
+        local craftable = CB.Craftable(id)
         local get
         if a.craft > 0 then
             get = "|cff3d9cff" .. a.craft .. " " .. T.CRAFT .. "|r" .. (a.buy > 0 and ("\n" .. a.buy .. " " .. T.BUY) or "")
@@ -737,14 +773,13 @@ local function RenderBench()
             get = a.buy > 0 and (a.buy .. " " .. T.BUY) or "-"
         end
         local mode = db.modes[id] or "auto"
-        if CB.makers[id] then get = get .. "\n|cff9d9d9d" .. T.MODE[mode] .. "|r" end
         r.get.text:SetText(get)
-        r.get:SetScript("OnClick", CB.makers[id] and function()
+        r.get:SetScript("OnClick", craftable and function()
             db.modes[id] = (mode == "auto" and "buy") or (mode == "buy" and "craft") or nil
             CB.Changed()
         end or nil)
-        r.get:SetScript("OnEnter", CB.makers[id] and function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(T.MODE_TIP); GameTooltip:Show()
+        r.get:SetScript("OnEnter", craftable and function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(T.MODE_TIP); GameTooltip:AddLine(T.MODE[mode], 1, 1, 1); GameTooltip:Show()
         end or nil)
         r.get:SetScript("OnLeave", function() GameTooltip:Hide() end)
         local price, src = CB.Price(id)
@@ -752,8 +787,30 @@ local function RenderBench()
         r.price.src:SetText(T.SRC[src or "none"])
         r.price:SetScript("OnClick", function() EditPrice(id) end)
         if a.missing then missing = missing + 1 end
-        if a.craft > 0 and a.buy == 0 then r.cost:SetText("|cff9d9d9d—|r") else r.cost:SetText(Money(a.missing and a.cost == 0 and nil or a.cost, a.missing and a.cost > 0)) end
-        sy = sy - 36
+        if a.craft > 0 and a.buy == 0 then r.cost:SetText("|cff9d9d9d" .. T.SEE_BELOW .. "|r") else r.cost:SetText(Money(a.missing and a.cost == 0 and nil or a.cost, a.missing and a.cost > 0)) end
+        -- buy vs craft, per unit
+        local h = 34
+        if craftable then
+            local buy, craft, cmiss = CB.BuyVsCraft(id)
+            local verdict = ""
+            if buy and craft and not cmiss then
+                local diff = buy - craft
+                local pct = buy > 0 and math.floor(math.abs(diff) / buy * 100 + 0.5) or 0
+                if diff > 0 then verdict = "|cff5fe04a" .. T.VS_CRAFT:format(GetMoneyString(math.floor(diff + 0.5), true), pct) .. "|r"
+                elseif diff < 0 then verdict = "|cffffd100" .. T.VS_BUY:format(GetMoneyString(math.floor(-diff + 0.5), true), pct) .. "|r"
+                else verdict = T.VS_SAME end
+            end
+            r.vs:ClearAllPoints()
+            r.vs:SetPoint("TOPLEFT", 36 + row.depth * 16, -33)
+            r.vs:SetText("|cffb0a080" .. T.VS_BUY_L .. "|r " .. Money(buy) .. "   |cffb0a080" .. T.VS_CRAFT_L .. "|r " .. Money(craft, cmiss)
+                .. "  |cff9d9d9d" .. T.PER_UNIT .. "|r    " .. verdict .. (mode ~= "auto" and ("   |cff9d9d9d[" .. T.MODE[mode] .. "]|r") or ""))
+            r.vs:Show()
+            h = 50
+        else
+            r.vs:Hide()
+        end
+        r:SetHeight(h)
+        sy = sy - h - 2
     end
     sc:SetHeight(math.max(10, -sy))
 

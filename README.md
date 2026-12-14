@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.0.6 | Material cost of crafts from Auctionator prices, minus your bags and bank |
+| [Craft Bench](#craft-bench) | 1.1.0 | Material cost of crafts from Auctionator prices, minus your bags and bank |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
@@ -25,7 +25,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 How much does a craft cost in materials, and what do you still have to buy? Search a recipe in English or French, set a quantity, and get the shopping list with your stock deducted.
 
 - Requires **My Forever Recipe Book** (recipes of every profession). Prices come from **Auctionator** (auction and vendor prices); you can also type a price by hand.
-- Intermediate reagents (bolts of cloth…) are bought or crafted, whichever is cheaper; you can force either.
+- Intermediate reagents (bolts of cloth…) are bought or crafted, whichever is cheaper (crafting only for professions your characters have); you can force either. The shopping list shows their materials underneath, with what buying or crafting saves.
 - Crafting tree, side-by-side comparison of several crafts (for any quantity), AH resale value and profit after the 5% cut, one-click Auctionator shopping list.
 - Tracks the bags of each character at login and the bank when you open it; marks recipes your characters know.
 - Opens from its minimap button, a key binding, the tab on the profession window (adds the selected recipe), or `/craftbench`.

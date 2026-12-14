@@ -387,6 +387,19 @@ end
 local memo = {}
 function CB.ResetMemo() wipe(memo) end
 
+-- A material is only offered as "craft" when one of your characters has the
+-- profession (any profession is allowed until a skill has been recorded).
+function CB.ProfAllowed(prof)
+    local any = false
+    for _, c in pairs(CraftBenchDB.chars) do
+        if c.skills and next(c.skills) then
+            any = true
+            if c.skills[prof] then return true end
+        end
+    end
+    return not any
+end
+
 -- Cheapest cost of ONE unit: buy it, or craft it (recursively).
 -- returns {c = copper|nil, how = "manual"|"vendor"|"ah"|"craft"|"none", recipe, missing}
 local function Unit(id, seen)
@@ -399,6 +412,7 @@ local function Unit(id, seen)
     if makers and not seen[id] and mode ~= "buy" then
         seen[id] = true
         for _, r in ipairs(makers) do
+          if CB.ProfAllowed(r.prof) then
             local c, missing = 0, false
             for _, x in ipairs(r.re) do
                 local u = Unit(x[1], seen)
@@ -410,6 +424,7 @@ local function Unit(id, seen)
             if mode == "craft" then better = best.how ~= "craft" or c < best.c
             else better = best.c == nil or (not missing and c < best.c) end
             if better then best = { c = c, how = "craft", recipe = r, missing = missing } end
+          end
         end
         seen[id] = nil
     end
@@ -417,6 +432,31 @@ local function Unit(id, seen)
     return best
 end
 CB.Unit = Unit
+
+-- true when one of your professions can craft this item
+function CB.Craftable(id)
+    for _, r in ipairs(CB.makers[id] or {}) do if CB.ProfAllowed(r.prof) then return true end end
+    return false
+end
+
+-- buy price and cheapest craft cost of one unit (nil when not craftable here)
+function CB.BuyVsCraft(id)
+    local buy = CB.Price(id)
+    local craft, missing
+    for _, r in ipairs(CB.makers[id] or {}) do
+        if CB.ProfAllowed(r.prof) then
+            local c, m = 0, false
+            for _, x in ipairs(r.re) do
+                local u = Unit(x[1])
+                if u.c == nil or u.missing then m = true end
+                c = c + (u.c or 0) * x[2]
+            end
+            c = c / r.min
+            if not craft or c < craft then craft, missing = c, m end
+        end
+    end
+    return buy, craft, missing
+end
 
 function CB.RecipeUnitCost(r)
     local c, missing = 0, 0
@@ -437,13 +477,14 @@ function CB.Plan(entries, useStock)
     local agg = {}
     local function A(id)
         local a = agg[id]
-        if not a then a = { need = 0, stock = 0, buy = 0, craft = 0, cost = 0 }; agg[id] = a end
+        if not a then a = { need = 0, stock = 0, buy = 0, craft = 0, cost = 0, parents = {} }; agg[id] = a end
         return a
     end
-    local function Need(id, qty, depth)
+    local function Need(id, qty, depth, parent)
         local node = { id = id, qty = qty, kids = {}, cost = 0 }
         local a = A(id)
         a.need = a.need + qty
+        if depth == 1 then a.direct = true elseif parent then a.parents[parent] = true end
         local have = math.min(stock[id] or 0, qty)
         if have > 0 then stock[id] = stock[id] - have; a.stock = a.stock + have; node.stock = have end
         local rem = qty - have
@@ -456,7 +497,7 @@ function CB.Plan(entries, useStock)
             local extra = crafts * u.recipe.min - rem
             if extra > 0 then stock[id] = (stock[id] or 0) + extra end
             for _, x in ipairs(u.recipe.re) do
-                local k = Need(x[1], x[2] * crafts, depth + 1)
+                local k = Need(x[1], x[2] * crafts, depth + 1, id)
                 node.kids[#node.kids + 1] = k
                 node.cost = node.cost + k.cost
                 if k.missing then node.missing = true end
