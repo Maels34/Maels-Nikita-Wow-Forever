@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.0.5 | Material cost of crafts from Auctionator prices, minus your bags and bank |
+| [Craft Bench](#craft-bench) | 1.0.6 | Material cost of crafts from Auctionator prices, minus your bags and bank |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |

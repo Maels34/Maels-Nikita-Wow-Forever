@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.0.5 | Coût en matériaux des fabrications d'après les prix Auctionator, sacs et banque déduits |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.0.6 | Coût en matériaux des fabrications d'après les prix Auctionator, sacs et banque déduits |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |

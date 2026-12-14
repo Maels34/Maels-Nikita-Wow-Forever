@@ -20,7 +20,7 @@ local T = FR and {
     TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
     MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
     ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
-    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
+    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité", QTY = "Quantité :", BAR_HINT = "La barre montre la part de chaque composant dans le coût (mêmes couleurs que la liste dessous).", AH_SELL = "Revente HV", PROFIT = "Bénéfice", NO_AH = "pas de prix HV (scanne l'HV avec Auctionator)", CUT = "après taxe 5 %", COL_SHORT = "Manque", SHORT = "manque %d", ENOUGH = "suffisant", TOTAL_X = "Total ×%d sans stock :", TO_SPEND = "Reste à acheter :",
     SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
     MODE = { auto = "Le moins cher", buy = "Toujours acheter", craft = "Toujours fabriquer" },
     MODE_TIP = "Clic : changer acheter / fabriquer",
@@ -49,7 +49,7 @@ local T = FR and {
     TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
     MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
     ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
-    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
+    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit", QTY = "Quantity:", BAR_HINT = "The bar shows each reagent's share of the cost (same colors as the list below).", AH_SELL = "AH resale", PROFIT = "Profit", NO_AH = "no AH price (scan the AH with Auctionator)", CUT = "after 5% cut", COL_SHORT = "Missing", SHORT = "%d missing", ENOUGH = "enough", TOTAL_X = "Total ×%d without stock:", TO_SPEND = "Left to buy:",
     SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
     MODE = { auto = "Cheapest", buy = "Always buy", craft = "Always craft" },
     MODE_TIP = "Click: switch buy / craft",
@@ -793,8 +793,7 @@ local function MakeCmpBlock(parent)
     b.cost:SetPoint("TOPRIGHT", -200, -12)
     b.total = Text(b, "GameFontHighlight", "RIGHT")
     b.total:SetPoint("TOPRIGHT", -200, -33)
-    b.delta = Text(b, "GameFontNormalSmall", "RIGHT")
-    b.delta:SetPoint("TOPRIGHT", -200, -47)
+
     b.best = b:CreateTexture(nil, "OVERLAY")
     b.best:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
     b.best:SetSize(18, 18)
@@ -808,6 +807,13 @@ local function MakeCmpBlock(parent)
     b.barBg:SetPoint("TOPLEFT", 58, -58)
     b.barBg:SetSize(840, 12)
     b.segs, b.lines = {}, {}
+    local function hdr(label, x, w)
+        local t = Text(b, "GameFontNormalSmall", "RIGHT")
+        t:SetPoint("TOPLEFT", 58 + x, -76); t:SetWidth(w); t:SetText(label)
+        return t
+    end
+    b.hNeed, b.hStock, b.hShort = hdr(T.COL_NEED, 400, 50), hdr(T.COL_STOCK, 460, 90), hdr(T.COL_SHORT, 560, 110)
+    b.hCost = hdr(T.COL_COST, 730, 110)
     b.info = Text(b, "GameFontHighlightSmall")
     b.info:SetTextColor(0.8, 0.75, 0.65)
     b.resale = Text(b, "GameFontHighlightSmall")
@@ -884,9 +890,12 @@ local function RenderCompare()
         end
         local isBest = best and x.miss == 0 and x.unit == best and #res > 1
         b.best:SetShown(isBest)
-        if isBest then b.delta:SetText("|cffffd100" .. T.BEST .. "|r")
-        elseif best and x.unit > best then b.delta:SetText("|cffff5b3a" .. T.MORE:format(GetMoneyString(math.floor((x.unit - best) * qty + 0.5), true)) .. "|r")
-        else b.delta:SetText("") end
+        local delta = ""
+        if isBest then delta = "|cffffd100" .. T.BEST .. "|r"
+        elseif best and x.unit > best then delta = "|cffff5b3a" .. T.MORE:format(GetMoneyString(math.floor((x.unit - best) * qty + 0.5), true)) .. "|r" end
+        -- the gap goes on the "total" line, so nothing sits on top of the bar
+        if db.useInv then b.total:SetText(totalTxt .. (delta ~= "" and ("   " .. delta) or ""))
+        else b.total:SetText(delta) end
         b:SetBackdropBorderColor(isBest and 1 or 0.75, isBest and 0.82 or 0.6, isBest and 0 or 0.3, 1)
         b.rm:SetScript("OnClick", function() ToggleCmp(rec.id) end)
         b.add:SetScript("OnClick", function() AddToList(rec.id) end)
@@ -896,37 +905,62 @@ local function RenderCompare()
         local tot = (x.root and x.root.cost > 0) and x.root.cost or 1
         local bx = 0
         local kids = x.root and x.root.kids or {}
+        -- legend = table of reagents; crafted ones (bolts…) list their own materials below, indented
+        local rows = {}
         for i, k in ipairs(kids) do
             local col = PAL[(i - 1) % #PAL + 1]
-            local s = b.segs[i]
-            if not s then s = b:CreateTexture(nil, "OVERLAY"); b.segs[i] = s end
+            local sg = b.segs[i]
+            if not sg then sg = b:CreateTexture(nil, "OVERLAY"); b.segs[i] = sg end
             local w = 840 * k.cost / tot
-            s:ClearAllPoints()
-            s:SetPoint("TOPLEFT", b.barBg, "TOPLEFT", bx, 0)
-            s:SetSize(math.max(0.01, w), 12)
-            s:SetColorTexture(col[1], col[2], col[3], 1)
-            s:SetShown(w > 0)
+            sg:ClearAllPoints()
+            sg:SetPoint("TOPLEFT", b.barBg, "TOPLEFT", bx, 0)
+            sg:SetSize(math.max(0.01, w), 12)
+            sg:SetColorTexture(col[1], col[2], col[3], 1)
+            sg:SetShown(w > 0)
             bx = bx + w
+            rows[#rows + 1] = { k = k, col = col, depth = 0 }
+            if k.how == "craft" then
+                for _, kk in ipairs(k.kids or {}) do rows[#rows + 1] = { k = kk, depth = 1 } end
+            end
+        end
+        for i, row in ipairs(rows) do
             local l = b.lines[i]
             if not l then
                 l = CreateFrame("Frame", nil, b)
-                l:SetSize(410, 18)
-                l.sw = l:CreateTexture(nil, "ARTWORK"); l.sw:SetSize(10, 10); l.sw:SetPoint("LEFT")
-                l.icon = IconButton(l, 16); l.icon:SetPoint("LEFT", 14, 0)
-                l.text = Text(l, "GameFontHighlightSmall"); l.text:SetPoint("LEFT", 34, 0); l.text:SetWidth(270)
+                l:SetSize(840, 18)
+                l:EnableMouse(true)
+                l.sw = l:CreateTexture(nil, "ARTWORK"); l.sw:SetSize(10, 10)
+                l.icon = IconButton(l, 16)
+                l.text = Text(l, "GameFontHighlightSmall")
+                l.need = Text(l, "GameFontHighlightSmall", "RIGHT"); l.need:SetPoint("LEFT", 400, 0); l.need:SetWidth(50)
+                l.stock = Text(l, "GameFontHighlightSmall", "RIGHT"); l.stock:SetPoint("LEFT", 460, 0); l.stock:SetWidth(90)
+                l.short = Text(l, "GameFontHighlightSmall", "RIGHT"); l.short:SetPoint("LEFT", 560, 0); l.short:SetWidth(110)
                 l.cost = Text(l, "GameFontHighlightSmall", "RIGHT"); l.cost:SetPoint("RIGHT")
+                l:SetScript("OnLeave", function() GameTooltip:Hide() end)
                 b.lines[i] = l
             end
+            local k, ind = row.k, row.depth * 22
             l:ClearAllPoints()
-            local colIdx, rowIdx = (i - 1) % 2, math.floor((i - 1) / 2)
-            l:SetPoint("TOPLEFT", 58 + colIdx * 430, -78 - rowIdx * 18)
-            l.sw:SetColorTexture(col[1], col[2], col[3], 1)
+            l:SetPoint("TOPLEFT", 58, -92 - (i - 1) * 18)
+            l.sw:ClearAllPoints(); l.sw:SetPoint("LEFT", ind, 0)
+            if row.col then l.sw:SetColorTexture(row.col[1], row.col[2], row.col[3], 1); l.sw:Show() else l.sw:Hide() end
+            l.icon:ClearAllPoints(); l.icon:SetPoint("LEFT", ind + 14, 0)
             l.icon:SetItem(k.id)
-            l.text:SetText(k.qty .. "× " .. CB.ColorName(k.id) .. (k.how == "craft" and ("  |cff3d9cff" .. T.CRAFT .. "|r") or ""))
-            l.cost:SetText(Money(k.missing and k.cost == 0 and nil or k.cost, k.missing and k.cost > 0))
+            l.text:ClearAllPoints(); l.text:SetPoint("LEFT", ind + 34, 0); l.text:SetWidth(360 - ind)
+            l.text:SetText((row.depth > 0 and "|cff9d9d9d" or "") .. k.qty .. "×|r " .. CB.ColorName(k.id) .. (k.how == "craft" and ("  |cff3d9cff" .. T.CRAFT .. "|r") or ""))
+            l.need:SetText(k.qty)
+            local d = CB.OwnedDetail(k.id)
+            local have = d.here + d.other
+            l.stock:SetText(StockText(k.id))
+            local short = k.qty - have
+            if short > 0 then l.short:SetText("|cffff5b3a" .. T.SHORT:format(short) .. "|r")
+            else l.short:SetText("|cff5fe04a" .. T.ENOUGH .. "|r") end
+            l.cost:SetText(row.depth > 0 and "" or Money(k.missing and k.cost == 0 and nil or k.cost, k.missing and k.cost > 0))
+            l:SetScript("OnEnter", function(self) StockTip(self, k.id) end)
             l:Show()
         end
-        local legendH = math.ceil(#kids / 2) * 18
+        b.hNeed:SetShown(#rows > 0); b.hStock:SetShown(#rows > 0); b.hShort:SetShown(#rows > 0); b.hCost:SetShown(#rows > 0)
+        local legendH = #rows * 18 + 14
         b.info:ClearAllPoints()
         b.info:SetPoint("TOPLEFT", 58, -84 - legendH)
         local sell = CB.SellPrice(rec.out)
