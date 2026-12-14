@@ -1,0 +1,592 @@
+--------------------------------------------------------------------------------
+-- Craft Bench (Établi de l'artisan) — by Maels Nikita
+--
+-- Material cost of crafts, for WoW Forever.
+--   * Recipes come from ForeverRecipeBook (its load-on-demand catalog
+--     ForeverRecipeBook_CraftData: every profession, English names).
+--   * Prices come from Auctionator's public API (auction price, vendor price,
+--     age of the last scan). No network, no external data.
+--   * Inventory is tracked by this addon: bags of every character at login,
+--     bank whenever it is open, known recipes and skill whenever a profession
+--     window is open. Saved account-wide in CraftBenchDB.
+-- Core.lua = data, tracking and cost engine. UI.lua = the window and buttons.
+--------------------------------------------------------------------------------
+
+local ADDON, ns = ...
+local CB = {}
+ns.CB = CB
+CraftBench = CB -- public table (read-only use by other addons is fine)
+
+--------------------------------------------------------------------------------
+-- Locale (French UI on frFR clients, English elsewhere)
+--------------------------------------------------------------------------------
+
+local FR = GetLocale() == "frFR"
+local L = FR and {
+    TITLE = "Établi de l'artisan",
+    BIND_TOGGLE = "Ouvrir / fermer l'établi",
+    NEED_FRB = "ForeverRecipeBook_CraftData est introuvable : installe ou active My Forever Recipe Book.",
+    NO_ATR = "Auctionator n'est pas chargé : seuls les prix marchands et manuels sont disponibles.",
+} or {
+    TITLE = "Craft Bench",
+    BIND_TOGGLE = "Toggle the craft bench",
+    NEED_FRB = "ForeverRecipeBook_CraftData not found: install or enable My Forever Recipe Book.",
+    NO_ATR = "Auctionator is not loaded: only vendor and manual prices are available.",
+}
+CB.L, CB.FR = L, FR
+BINDING_HEADER_CRAFTBENCH = L.TITLE
+BINDING_NAME_CRAFTBENCH_TOGGLE = L.BIND_TOGGLE
+
+CB.PROF_NAMES = FR and {
+    [171] = "Alchimie", [164] = "Forge", [185] = "Cuisine", [333] = "Enchantement", [202] = "Ingénierie",
+    [129] = "Secourisme", [165] = "Travail du cuir", [197] = "Couture", [186] = "Minage", [182] = "Herboristerie",
+    [393] = "Dépeçage", [356] = "Pêche", [755] = "Joaillerie", [773] = "Calligraphie",
+} or {
+    [171] = "Alchemy", [164] = "Blacksmithing", [185] = "Cooking", [333] = "Enchanting", [202] = "Engineering",
+    [129] = "First Aid", [165] = "Leatherworking", [197] = "Tailoring", [186] = "Mining", [182] = "Herbalism",
+    [393] = "Skinning", [356] = "Fishing", [755] = "Jewelcrafting", [773] = "Inscription",
+}
+
+--------------------------------------------------------------------------------
+-- Saved variables
+--------------------------------------------------------------------------------
+
+local DEFAULTS = {
+    chars = {},        -- ["Name-Realm"] = {class, faction, bags={}, bank={}, bankAt, known={}, skills={}}
+    selChars = {},     -- ["Name-Realm"] = false to exclude a character from the stock
+    list = {},         -- { {id = recipeId, qty = n}, ... }
+    cmp = {},          -- { recipeId, ... }
+    modes = {},        -- [itemId] = "buy" | "craft" (absent = cheapest)
+    manual = {},       -- [itemId] = copper
+    useInv = true,
+    prof = 197,        -- profession shown in the search
+    minimap = { angle = 200 },
+}
+
+local function CopyDefaults(dst, src)
+    for k, v in pairs(src) do
+        if dst[k] == nil then
+            dst[k] = type(v) == "table" and CopyDefaults({}, v) or v
+        elseif type(v) == "table" and type(dst[k]) == "table" then
+            CopyDefaults(dst[k], v)
+        end
+    end
+    return dst
+end
+
+--------------------------------------------------------------------------------
+-- Text helpers (accent-insensitive search in French and English)
+--------------------------------------------------------------------------------
+
+local ACCENTS = {
+    ["à"] = "a", ["â"] = "a", ["ä"] = "a", ["á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ä"] = "a",
+    ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Ë"] = "e",
+    ["î"] = "i", ["ï"] = "i", ["í"] = "i", ["Î"] = "i", ["Ï"] = "i",
+    ["ô"] = "o", ["ö"] = "o", ["ó"] = "o", ["Ô"] = "o", ["Ö"] = "o",
+    ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
+    ["ç"] = "c", ["Ç"] = "c", ["œ"] = "oe", ["Œ"] = "oe", ["æ"] = "ae", ["Æ"] = "ae", ["ñ"] = "n",
+    ["’"] = " ",
+}
+
+function CB.Norm(s)
+    if not s then return "" end
+    s = s:gsub("[\195\197\226][\128-\191]+", function(ch) return ACCENTS[ch] or ch end)
+    s = s:lower():gsub("['%-]", " "):gsub("%s+", " ")
+    return (s:match("^%s*(.-)%s*$"))
+end
+
+--------------------------------------------------------------------------------
+-- Recipes (ForeverRecipeBook)
+--------------------------------------------------------------------------------
+
+CB.recipes = {}        -- recipeId -> {id, prof, en, skill, out, min, max, re = {{itemId, n}, ...}}
+CB.makers = {}         -- itemId -> {recipe, ...}
+CB.users = {}          -- itemId -> {recipe, ...}
+CB.byProf = {}         -- profId -> {recipe, ...}
+CB.enNames = {}        -- itemId -> English name
+CB.loaded = false
+
+function CB.LoadRecipes()
+    if CB.loaded then return true end
+    local A = rawget(_G, "ForeverRecipeBookData")
+    if A and not A.CraftRecipes then
+        local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
+        if load then pcall(load, "ForeverRecipeBook_CraftData") end
+    end
+    if not (A and A.CraftRecipes) then
+        print("|cff4fb5ff" .. L.TITLE .. "|r " .. L.NEED_FRB)
+        return false
+    end
+    for id, item in pairs(A.CraftItems or {}) do
+        if type(item) == "table" and item.name then CB.enNames[id] = item.name end
+    end
+    for id, r in pairs(A.CraftRecipes) do
+        if type(r) == "table" and r.outputItemID and type(r.reagents) == "table" and #r.reagents > 0 and not r.gathering then
+            local rec = {
+                id = id, prof = r.professionID, en = r.name, skill = r.skill or 0,
+                out = r.outputItemID, min = r.outputMin or 1, max = r.outputMax or r.outputMin or 1, re = {},
+            }
+            if rec.min < 1 then rec.min = 1 end
+            for _, x in ipairs(r.reagents) do
+                if x.itemID then rec.re[#rec.re + 1] = { x.itemID, x.count or 1 } end
+            end
+            CB.recipes[id] = rec
+            CB.byProf[rec.prof] = CB.byProf[rec.prof] or {}
+            table.insert(CB.byProf[rec.prof], rec)
+            CB.makers[rec.out] = CB.makers[rec.out] or {}
+            table.insert(CB.makers[rec.out], rec)
+            for _, x in ipairs(rec.re) do
+                CB.users[x[1]] = CB.users[x[1]] or {}
+                table.insert(CB.users[x[1]], rec)
+            end
+            if not CB.enNames[rec.out] then CB.enNames[rec.out] = r.name end
+        end
+    end
+    for _, list in pairs(CB.byProf) do table.sort(list, function(a, b) return a.skill < b.skill end) end
+    CB.loaded = true
+    return true
+end
+
+--------------------------------------------------------------------------------
+-- Item info (localized names come from the client; English from the catalog)
+--------------------------------------------------------------------------------
+
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local names, quals = {}, {}
+CB.itemDirty = false
+
+function CB.Name(id)
+    local n = names[id]
+    if n then return n end
+    n = GetItemInfo(id)
+    if n then names[id] = n; return n end
+    if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    return CB.enNames[id] or ("#" .. id)
+end
+function CB.EnName(id) return CB.enNames[id] end
+function CB.Icon(id)
+    return (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or 134400
+end
+function CB.Quality(id)
+    local q = quals[id]
+    if q then return q end
+    q = select(3, GetItemInfo(id))
+    if q then quals[id] = q end
+    return q or 1
+end
+function CB.SellPrice(id) return select(11, GetItemInfo(id)) end
+function CB.ColorName(id)
+    local q = CB.Quality(id)
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    local hex = c and c.hex or "|cffffffff"
+    return hex .. CB.Name(id) .. "|r"
+end
+
+--------------------------------------------------------------------------------
+-- Prices: manual > cheapest of (vendor, Auctionator auction price)
+--------------------------------------------------------------------------------
+
+-- Fallback vendor prices (base copper) for the classic trade supplies, used
+-- until Auctionator has seen them on a merchant.
+local VENDOR = {
+    [2320] = 10, [2321] = 100, [4291] = 500, [8343] = 2000, [14341] = 5000,          -- threads
+    [2324] = 25, [2325] = 1000, [2604] = 50, [2605] = 100, [4340] = 350, [4341] = 500, -- bleach, dyes
+    [4342] = 2500, [6260] = 50, [6261] = 1000, [10290] = 2500, [4470] = 38,
+    [3371] = 20, [3372] = 200, [8925] = 2500, [18256] = 20000, [2678] = 10, [2692] = 40, -- vials, spices
+    [3713] = 160, [159] = 25, [1179] = 125, [2880] = 100, [3466] = 2000, [3857] = 500,
+    [5173] = 100, [4399] = 200, [4400] = 2000, [6217] = 124, [6256] = 23,
+}
+local ATR_ID = "CraftBench"
+
+local function Atr()
+    local a = rawget(_G, "Auctionator")
+    return a and a.API and a.API.v1
+end
+function CB.HasAuctionator() local a = Atr(); return a and a.GetAuctionPriceByItemID ~= nil end
+
+local function AtrCall(fn, id)
+    local a = Atr()
+    if not (a and a[fn]) then return nil end
+    local ok, v = pcall(a[fn], ATR_ID, id)
+    if ok and type(v) == "number" and v > 0 then return v end
+end
+
+function CB.AuctionPrice(id) return AtrCall("GetAuctionPriceByItemID", id) end
+function CB.AuctionAge(id)
+    local a = Atr()
+    if not (a and a.GetAuctionAgeByItemID) then return nil end
+    local ok, v = pcall(a.GetAuctionAgeByItemID, ATR_ID, id)
+    return ok and type(v) == "number" and v or nil
+end
+function CB.VendorPrice(id) return AtrCall("GetVendorPriceByItemID", id) or VENDOR[id] end
+
+-- returns copper (or nil), source ("manual" | "vendor" | "ah")
+function CB.Price(id)
+    local db = CraftBenchDB
+    if db.manual[id] then return db.manual[id], "manual" end
+    local v, a = CB.VendorPrice(id), CB.AuctionPrice(id)
+    if v and (not a or v <= a) then return v, "vendor" end
+    if a then return a, "ah" end
+    return nil
+end
+
+--------------------------------------------------------------------------------
+-- Inventory tracking
+--------------------------------------------------------------------------------
+
+local function CharKey() return (UnitName("player") or "?") .. "-" .. (GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName() or "") end
+CB.CharKey = CharKey
+
+local function Me()
+    local db, key = CraftBenchDB, CharKey()
+    local c = db.chars[key]
+    if not c then c = { bags = {}, bank = {}, known = {}, skills = {} }; db.chars[key] = c end
+    c.name = UnitName("player")
+    c.class = select(2, UnitClass("player"))
+    c.faction = UnitFactionGroup("player")
+    c.seen = time()
+    return c
+end
+
+-- Bag indices from Enum.BagIndex, so it works with the classic bank container
+-- as well as the newer character bank tabs. Warband (account) tabs are skipped.
+local function BagIDs(bank)
+    local ids = {}
+    local E = Enum and Enum.BagIndex
+    if E then
+        for k, v in pairs(E) do
+            if type(v) == "number" and type(k) == "string" then
+                local isBank = k == "Bank" or k:find("^BankBag") or k:find("^CharacterBankTab") or k == "Reagentbank"
+                local isBag = k == "Backpack" or k:find("^Bag_%d") or k == "ReagentBag"
+                if (bank and isBank) or (not bank and isBag) then ids[#ids + 1] = v end
+            end
+        end
+    end
+    if #ids == 0 then
+        if bank then ids = { -1, 5, 6, 7, 8, 9, 10, 11 } else ids = { 0, 1, 2, 3, 4 } end
+    end
+    return ids
+end
+
+local function ReadBags(bank)
+    local out = {}
+    if not (C_Container and C_Container.GetContainerNumSlots) then return out end
+    for _, bag in ipairs(BagIDs(bank)) do
+        local n = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, n do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then out[info.itemID] = (out[info.itemID] or 0) + (info.stackCount or 1) end
+        end
+    end
+    return out
+end
+
+CB.bankOpen = false
+function CB.ScanBags()
+    local c = Me()
+    c.bags = ReadBags(false)
+    if CB.bankOpen then
+        local b = ReadBags(true)
+        if next(b) or not c.bank then c.bank = b; c.bankAt = time() end
+    end
+    CB.Changed()
+end
+
+function CB.ScanSkills()
+    local c = Me()
+    if not GetProfessions then return end
+    local skills = {}
+    for _, idx in ipairs({ GetProfessions() }) do
+        if idx then
+            local _, _, cur, max, _, _, skillLine = GetProfessionInfo(idx)
+            if skillLine then skills[skillLine] = { cur, max } end
+        end
+    end
+    c.skills = skills
+end
+
+function CB.ScanKnownRecipes()
+    local T = C_TradeSkillUI
+    if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo) then return end
+    if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then return end
+    local c = Me()
+    local n = 0
+    for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
+        local info = T.GetRecipeInfo(id)
+        if info and info.learned then c.known[id] = true; n = n + 1 end
+    end
+    if n > 0 then CB.ScanSkills(); CB.Changed() end
+end
+
+-- stock summed over the selected characters
+function CB.Owned()
+    local db, out = CraftBenchDB, {}
+    for key, c in pairs(db.chars) do
+        if db.selChars[key] ~= false then
+            for _, src in ipairs({ c.bags, c.bank }) do
+                for id, n in pairs(src or {}) do out[id] = (out[id] or 0) + n end
+            end
+        end
+    end
+    return out
+end
+
+function CB.KnownBy(recipeId)
+    local who = {}
+    for key, c in pairs(CraftBenchDB.chars) do
+        if c.known and c.known[recipeId] then who[#who + 1] = c.name or key end
+    end
+    table.sort(who)
+    return who
+end
+
+function CB.Skill(prof)
+    local c = CraftBenchDB.chars[CharKey()]
+    local s = c and c.skills and c.skills[prof]
+    return s and s[1]
+end
+
+--------------------------------------------------------------------------------
+-- Cost engine
+--------------------------------------------------------------------------------
+
+local memo = {}
+function CB.ResetMemo() wipe(memo) end
+
+-- Cheapest cost of ONE unit: buy it, or craft it (recursively).
+-- returns {c = copper|nil, how = "manual"|"vendor"|"ah"|"craft"|"none", recipe, missing}
+local function Unit(id, seen)
+    if memo[id] then return memo[id] end
+    seen = seen or {}
+    local p, src = CB.Price(id)
+    local best = { c = p, how = src or "none", missing = p == nil }
+    local mode = CraftBenchDB.modes[id]
+    local makers = CB.makers[id]
+    if makers and not seen[id] and mode ~= "buy" then
+        seen[id] = true
+        for _, r in ipairs(makers) do
+            local c, missing = 0, false
+            for _, x in ipairs(r.re) do
+                local u = Unit(x[1], seen)
+                if u.c == nil or u.missing then missing = true end
+                c = c + (u.c or 0) * x[2]
+            end
+            c = c / r.min
+            local better
+            if mode == "craft" then better = best.how ~= "craft" or c < best.c
+            else better = best.c == nil or (not missing and c < best.c) end
+            if better then best = { c = c, how = "craft", recipe = r, missing = missing } end
+        end
+        seen[id] = nil
+    end
+    memo[id] = best
+    return best
+end
+CB.Unit = Unit
+
+function CB.RecipeUnitCost(r)
+    local c, missing = 0, 0
+    for _, x in ipairs(r.re) do
+        local u = Unit(x[1])
+        if u.c == nil or u.missing then missing = missing + 1 end
+        c = c + (u.c or 0) * x[2]
+    end
+    return c / r.min, missing
+end
+
+-- Expands crafts into a tree, consuming a shared stock first.
+-- entries = { {id = recipeId, qty = items wanted}, ... }
+-- returns { roots = {node...}, agg = {[itemId] = {need, stock, buy, craft, cost, how, missing}}, total }
+function CB.Plan(entries, useStock)
+    wipe(memo)
+    local stock = useStock and CB.Owned() or {}
+    local agg = {}
+    local function A(id)
+        local a = agg[id]
+        if not a then a = { need = 0, stock = 0, buy = 0, craft = 0, cost = 0 }; agg[id] = a end
+        return a
+    end
+    local function Need(id, qty, depth)
+        local node = { id = id, qty = qty, kids = {}, cost = 0 }
+        local a = A(id)
+        a.need = a.need + qty
+        local have = math.min(stock[id] or 0, qty)
+        if have > 0 then stock[id] = stock[id] - have; a.stock = a.stock + have; node.stock = have end
+        local rem = qty - have
+        if rem <= 0 then node.how = "stock"; return node end
+        local u = Unit(id)
+        if u.how == "craft" and depth < 8 then
+            local crafts = math.ceil(rem / u.recipe.min)
+            a.craft = a.craft + rem
+            node.how, node.crafts, node.recipe = "craft", crafts, u.recipe
+            local extra = crafts * u.recipe.min - rem
+            if extra > 0 then stock[id] = (stock[id] or 0) + extra end
+            for _, x in ipairs(u.recipe.re) do
+                local k = Need(x[1], x[2] * crafts, depth + 1)
+                node.kids[#node.kids + 1] = k
+                node.cost = node.cost + k.cost
+                if k.missing then node.missing = true end
+            end
+        else
+            a.buy = a.buy + rem
+            a.how = u.how
+            node.how = u.how
+            if u.c == nil then a.missing = true; node.missing = true end
+            node.cost = (u.c or 0) * rem
+            a.cost = a.cost + node.cost
+        end
+        return node
+    end
+    local roots, total = {}, 0
+    for _, e in ipairs(entries) do
+        local r = CB.recipes[e.id]
+        if r then
+            local crafts = math.ceil(e.qty / r.min)
+            local root = { id = r.out, qty = e.qty, crafts = crafts, recipe = r, how = "craft", kids = {}, cost = 0 }
+            for _, x in ipairs(r.re) do
+                local k = Need(x[1], x[2] * crafts, 1)
+                root.kids[#root.kids + 1] = k
+                root.cost = root.cost + k.cost
+                if k.missing then root.missing = true end
+            end
+            roots[#roots + 1] = root
+            total = total + root.cost
+        end
+    end
+    return { roots = roots, agg = agg, total = total }
+end
+
+--------------------------------------------------------------------------------
+-- Search: French (client) and English (catalog) names, accents ignored
+--------------------------------------------------------------------------------
+
+local function Score(hay, q)
+    if hay == "" then return -1 end
+    if hay == q then return 100 end
+    if hay:sub(1, #q) == q then return 80 end
+    if hay:find(" " .. q, 1, true) then return 60 end
+    if hay:find(q, 1, true) then return 40 end
+    local all = true
+    for w in q:gmatch("%S+") do if not hay:find(w, 1, true) then all = false; break end end
+    if all and q:find(" ") then return 30 end
+    return -1
+end
+
+-- returns { {recipe, viaItem = itemId|nil}, ... } (max 12)
+function CB.Search(text, prof)
+    local q = CB.Norm(text)
+    local out = {}
+    if #q < 2 or not CB.loaded then return out end
+    local list = CB.byProf[prof] or {}
+    local hits = {}
+    for _, r in ipairs(list) do
+        local s = math.max(Score(CB.Norm(CB.Name(r.out)), q), Score(CB.Norm(CB.enNames[r.out] or r.en), q), Score(CB.Norm(r.en), q))
+        if s >= 0 then hits[#hits + 1] = { r = r, s = s } end
+    end
+    table.sort(hits, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.r.skill < b.r.skill end)
+    local seen = {}
+    for i = 1, math.min(#hits, 10) do out[#out + 1] = { recipe = hits[i].r }; seen[hits[i].r.id] = true end
+    -- recipes using a matching reagent
+    if #out < 12 then
+        local reag = {}
+        for id, users in pairs(CB.users) do
+            local s = math.max(Score(CB.Norm(CB.Name(id)), q), Score(CB.Norm(CB.enNames[id] or ""), q))
+            if s >= 40 then reag[#reag + 1] = { id = id, s = s } end
+        end
+        table.sort(reag, function(a, b) return a.s > b.s end)
+        for _, x in ipairs(reag) do
+            for _, r in ipairs(CB.users[x.id]) do
+                if #out >= 12 then break end
+                if r.prof == prof and not seen[r.id] then seen[r.id] = true; out[#out + 1] = { recipe = r, via = x.id } end
+            end
+        end
+    end
+    return out
+end
+
+-- ask the client for every item of a profession, so French names are searchable
+function CB.Preload(prof)
+    for _, r in ipairs(CB.byProf[prof] or {}) do
+        CB.Name(r.out)
+        for _, x in ipairs(r.re) do CB.Name(x[1]) end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Auctionator shopping list
+--------------------------------------------------------------------------------
+
+function CB.MakeShoppingList(plan)
+    local a = Atr()
+    if not (a and a.CreateShoppingList and a.ConvertToSearchString) then return false end
+    local terms = {}
+    for id, x in pairs(plan.agg) do
+        if x.buy > 0 and x.how ~= "vendor" then
+            local ok, s = pcall(a.ConvertToSearchString, ATR_ID, { searchString = CB.Name(id), isExact = true, quantity = x.buy })
+            if ok and s then terms[#terms + 1] = s end
+        end
+    end
+    if #terms == 0 then return false end
+    local ok = pcall(a.CreateShoppingList, ATR_ID, L.TITLE, terms)
+    return ok, #terms
+end
+
+--------------------------------------------------------------------------------
+-- Change notification (UI refresh, throttled)
+--------------------------------------------------------------------------------
+
+local pending = false
+function CB.Changed()
+    if pending then return end
+    pending = true
+    C_Timer.After(0.15, function()
+        pending = false
+        if CB.Refresh then CB.Refresh() end
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Events
+--------------------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:SetScript("OnEvent", function(self, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON then
+            CraftBenchDB = CopyDefaults(CraftBenchDB or {}, DEFAULTS)
+        elseif arg1 == "Blizzard_Professions" and CB.AttachProfessionButton then
+            CB.AttachProfessionButton()
+        end
+        return
+    end
+    if event == "PLAYER_LOGIN" then
+        Me()
+        CB.ScanSkills()
+        C_Timer.After(2, CB.ScanBags)
+        for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
+            "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+            pcall(self.RegisterEvent, self, e)
+        end
+        if CB.OnLogin then CB.OnLogin() end
+        return
+    end
+    if event == "BANKFRAME_OPENED" then
+        CB.bankOpen = true; CB.ScanBags()
+    elseif event == "BANKFRAME_CLOSED" then
+        if CB.bankOpen then CB.ScanBags() end
+        CB.bankOpen = false
+    elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" then
+        CB.ScanBags()
+    elseif event == "TRADE_SKILL_SHOW" then
+        if CB.AttachProfessionButton then CB.AttachProfessionButton() end
+        C_Timer.After(0.5, CB.ScanKnownRecipes)
+    elseif event == "TRADE_SKILL_LIST_UPDATE" then
+        CB.ScanKnownRecipes()
+    elseif event == "SKILL_LINES_CHANGED" then
+        CB.ScanSkills()
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if CB.IsShown and CB.IsShown() then CB.Changed() end
+    end
+end)

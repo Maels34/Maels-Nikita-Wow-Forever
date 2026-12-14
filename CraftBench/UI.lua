@@ -1,0 +1,1207 @@
+--------------------------------------------------------------------------------
+-- Craft Bench — window, minimap button, profession-window button, slash.
+--------------------------------------------------------------------------------
+
+local ADDON, ns = ...
+local CB = ns.CB
+local L = CB.L
+local FR = CB.FR
+
+local T = FR and {
+    TAB_BENCH = "Établi", TAB_CMP = "Comparer", TAB_INV = "Inventaire & prix",
+    SEARCH = "Recette (français ou anglais)…",
+    LIST = "Liste de fabrication", SHOP = "Liste de courses",
+    USE_INV = "Déduire mon inventaire",
+    EMPTY_LIST = "Ta liste est vide.\nCherche une recette en haut à gauche\n(« Sac en étoffe runique » ou « Runecloth Bag »).",
+    EMPTY_SHOP = "Ajoute une recette pour voir les matériaux.",
+    EMPTY_CMP = "Cherche des recettes en haut pour les comparer,\nou clique sur « Comparer » dans l'établi.",
+    TREE = "Arbre", CMP = "Comparer", REMOVE = "Retirer", TO_BENCH = "Ajouter à l'établi",
+    COL_ITEM = "Composant", COL_NEED = "Besoin", COL_STOCK = "Stock", COL_GET = "À obtenir", COL_UNIT = "Prix unit.", COL_COST = "Coût",
+    TOTAL = "Coût total", NO_INV = "Sans inventaire", SAVED = "Économisé grâce au stock",
+    MISSING = "%d composant(s) sans prix : clique sur « ? » pour en saisir un.",
+    ATR_LIST = "Liste Auctionator", ATR_DONE = "Liste d'achat « %s » créée dans Auctionator (%d objets).", ATR_NONE = "Rien à acheter à l'hôtel des ventes.",
+    BUY = "acheter", CRAFT = "fabriquer", STOCK = "en stock", PER_UNIT = "/ unité",
+    SRC = { manual = "manuel", vendor = "marchand", ah = "Auctionator", craft = "fabriqué", none = "aucun prix" },
+    MODE = { auto = "Le moins cher", buy = "Toujours acheter", craft = "Toujours fabriquer" },
+    MODE_TIP = "Clic : changer acheter / fabriquer",
+    KNOWN = "connue", UNKNOWN = "non apprise", YOUR_SKILL = "ton niveau : %d", PRICES_MISSING = "%d prix manquant(s)",
+    BEST = "Le moins cher", MORE = "+%s de plus", WITH_INV = "Avec mon inventaire", VENDOR_SELL = "Revente marchand", IN_BAGS = "Déjà en sac/banque",
+    CHARS = "Personnages", CHARS_HELP = "Sacs : enregistrés à chaque connexion.\nBanque : ouvre-la une fois avec chaque personnage.\nRecettes connues : ouvre la fenêtre du métier.",
+    BANK_SEEN = "banque vue le %s", BANK_NEVER = "banque jamais ouverte", ITEMS = "%d objets",
+    PRICES = "Prix des composants", FILTER = "Filtrer…", RESET_MANUAL = "Effacer mes prix manuels",
+    PRICE_POPUP = "Prix unitaire de %s\n(ex. 1po 25pa 10pc — vide = prix automatique)",
+    AGE = "scan il y a %d j", AGE0 = "scan du jour", USED_IN = "%d recettes",
+    NO_ATR = "Auctionator absent : prix marchands et manuels uniquement.",
+    TIP_LINES = { { "Clic gauche", "Ouvrir / fermer" }, { "Glisser", "Déplacer le bouton" }, { "/etabli bouton", "Masquer ce bouton" } },
+    PROF_TIP = "Ouvrir l'établi avec cette recette",
+    SKILL = "%s %d",
+} or {
+    TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices",
+    SEARCH = "Recipe (English or French)…",
+    LIST = "Craft list", SHOP = "Shopping list",
+    USE_INV = "Deduct my inventory",
+    EMPTY_LIST = "Your list is empty.\nSearch a recipe at the top left.",
+    EMPTY_SHOP = "Add a recipe to see the materials.",
+    EMPTY_CMP = "Search recipes at the top to compare them,\nor click \"Compare\" on the bench.",
+    TREE = "Tree", CMP = "Compare", REMOVE = "Remove", TO_BENCH = "Add to bench",
+    COL_ITEM = "Reagent", COL_NEED = "Need", COL_STOCK = "Stock", COL_GET = "To get", COL_UNIT = "Unit price", COL_COST = "Cost",
+    TOTAL = "Total cost", NO_INV = "Without inventory", SAVED = "Saved by your stock",
+    MISSING = "%d reagent(s) without price: click \"?\" to enter one.",
+    ATR_LIST = "Auctionator list", ATR_DONE = "Shopping list \"%s\" created in Auctionator (%d items).", ATR_NONE = "Nothing to buy at the auction house.",
+    BUY = "buy", CRAFT = "craft", STOCK = "in stock", PER_UNIT = "/ unit",
+    SRC = { manual = "manual", vendor = "vendor", ah = "Auctionator", craft = "crafted", none = "no price" },
+    MODE = { auto = "Cheapest", buy = "Always buy", craft = "Always craft" },
+    MODE_TIP = "Click: switch buy / craft",
+    KNOWN = "known", UNKNOWN = "not learned", YOUR_SKILL = "your skill: %d", PRICES_MISSING = "%d missing price(s)",
+    BEST = "Cheapest", MORE = "+%s more", WITH_INV = "With my inventory", VENDOR_SELL = "Vendor sell", IN_BAGS = "Already in bags/bank",
+    CHARS = "Characters", CHARS_HELP = "Bags: saved at every login.\nBank: open it once on each character.\nKnown recipes: open the profession window.",
+    BANK_SEEN = "bank seen %s", BANK_NEVER = "bank never opened", ITEMS = "%d items",
+    PRICES = "Reagent prices", FILTER = "Filter…", RESET_MANUAL = "Clear my manual prices",
+    PRICE_POPUP = "Unit price of %s\n(e.g. 1g 25s 10c — empty = automatic price)",
+    AGE = "scanned %d d ago", AGE0 = "scanned today", USED_IN = "%d recipes",
+    NO_ATR = "Auctionator missing: vendor and manual prices only.",
+    TIP_LINES = { { "Left click", "Open / close" }, { "Drag", "Move the button" }, { "/craftbench button", "Hide this button" } },
+    PROF_TIP = "Open the craft bench with this recipe",
+    SKILL = "%s %d",
+}
+
+local db -- CraftBenchDB, set on login
+local frame
+local page = 1
+local W, H = 1000, 640
+
+--------------------------------------------------------------------------------
+-- Small helpers
+--------------------------------------------------------------------------------
+
+local function Money(c, missing)
+    if c == nil then return "|cffff5b3a?|r" end
+    local s = GetMoneyString(math.floor(c + 0.5), true)
+    if missing then s = s .. " |cffff5b3a+?|r" end
+    return s
+end
+
+local function Text(parent, font, justify)
+    local t = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+    t:SetJustifyH(justify or "LEFT")
+    t:SetWordWrap(false)
+    return t
+end
+
+local function Btn(parent, label, w, h)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w or 80, h or 22)
+    b:SetText(label)
+    return b
+end
+
+local function ItemTip(owner, id)
+    owner:SetScript("OnEnter", function(self)
+        if not self.itemID then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetItemByID(self.itemID)
+        local en = CB.EnName(self.itemID)
+        if en and en ~= CB.Name(self.itemID) then GameTooltip:AddLine(en, 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function IconButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.border = b:CreateTexture(nil, "OVERLAY")
+    b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
+    b.border:SetAllPoints()
+    ItemTip(b)
+    function b:SetItem(id)
+        self.itemID = id
+        self.tex:SetTexture(CB.Icon(id))
+        local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[CB.Quality(id)]
+        if c then self.border:SetVertexColor(c.r, c.g, c.b) else self.border:SetVertexColor(1, 1, 1) end
+    end
+    return b
+end
+
+local function Scroll(parent, w, h)
+    local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    sf:SetSize(w, h)
+    local child = CreateFrame("Frame", nil, sf)
+    child:SetSize(w, 10)
+    sf:SetScrollChild(child)
+    sf.child = child
+    return sf
+end
+
+-- row pools: rows are reused between renders
+local function Pool(make)
+    local p = { used = 0, rows = {} }
+    function p:Reset() for _, r in ipairs(self.rows) do r:Hide() end; self.used = 0 end
+    function p:Get(parent)
+        self.used = self.used + 1
+        local r = self.rows[self.used]
+        if not r then r = make(parent); self.rows[self.used] = r end
+        r:Show()
+        return r
+    end
+    return p
+end
+
+local function Panel(parent)
+    local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    f:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    f:SetBackdropColor(0.06, 0.04, 0.02, 0.85)
+    f:SetBackdropBorderColor(0.75, 0.6, 0.3, 1)
+    return f
+end
+
+local function Header(parent, text)
+    local t = Text(parent, "GameFontNormalLarge")
+    t:SetText(text)
+    return t
+end
+
+--------------------------------------------------------------------------------
+-- Price popup
+--------------------------------------------------------------------------------
+
+local function ParseMoney(s)
+    s = CB.Norm(s or ""):gsub(",", ".")
+    if s == "" then return nil, true end
+    if s:match("^%d+%.?%d*$") then return math.floor(tonumber(s) * 10000 + 0.5) end
+    local c, any = 0, false
+    for v, u in s:gmatch("(%d+%.?%d*)%s*(%a+)") do
+        v = tonumber(v)
+        if u == "po" or u == "g" or u == "or" then c = c + v * 10000; any = true
+        elseif u == "pa" or u == "s" or u == "a" then c = c + v * 100; any = true
+        elseif u == "pc" or u == "c" or u == "cu" then c = c + v; any = true end
+    end
+    if any then return math.floor(c + 0.5) end
+end
+
+local function PlainMoney(c)
+    local g, s, k = math.floor(c / 10000), math.floor(c % 10000 / 100), math.floor(c % 100)
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. (FR and "po" or "g") end
+    if s > 0 then parts[#parts + 1] = s .. (FR and "pa" or "s") end
+    if k > 0 or #parts == 0 then parts[#parts + 1] = k .. (FR and "pc" or "c") end
+    return table.concat(parts, " ")
+end
+
+StaticPopupDialogs.CRAFTBENCH_PRICE = {
+    text = "%s",
+    button1 = OKAY, button2 = CANCEL,
+    hasEditBox = true, editBoxWidth = 180,
+    enterClicksFirstButton = true, hideOnEscape = true, timeout = 0, whileDead = true,
+    OnShow = function(self, data)
+        local eb = self.GetEditBox and self:GetEditBox() or self.editBox
+        local c = data and CB.Price(data)
+        eb:SetText(c and PlainMoney(c) or "")
+        eb:HighlightText()
+        eb:SetFocus()
+    end,
+    OnAccept = function(self, data)
+        local eb = self.GetEditBox and self:GetEditBox() or self.editBox
+        local c, empty = ParseMoney(eb:GetText())
+        if empty then db.manual[data] = nil elseif c then db.manual[data] = c end
+        CB.Changed()
+    end,
+    EditBoxOnEscapePressed = function(eb) eb:GetParent():Hide() end,
+}
+
+local function EditPrice(id)
+    StaticPopup_Show("CRAFTBENCH_PRICE", T.PRICE_POPUP:format(CB.Name(id)), nil, id)
+end
+
+--------------------------------------------------------------------------------
+-- Window
+--------------------------------------------------------------------------------
+
+local search, sugg, profBtn, atrNote
+local pages = {}
+local bench, cmp, inv = {}, {}, {}
+
+local function AddToList(id)
+    for i = #db.list, 1, -1 do if db.list[i].ex then table.remove(db.list, i) end end
+    for _, e in ipairs(db.list) do if e.id == id then e.qty = e.qty + 1; CB.Changed(); return end end
+    table.insert(db.list, { id = id, qty = 1 })
+    CB.Changed()
+end
+local function InCmp(id) for i, x in ipairs(db.cmp) do if x == id then return i end end end
+local function ToggleCmp(id)
+    local i = InCmp(id)
+    if i then table.remove(db.cmp, i) else table.insert(db.cmp, id) end
+    CB.Changed()
+end
+
+-- ---------- search with suggestions ----------
+local suggRows, suggSel, suggHits = {}, 0, {}
+
+local function ChooseSuggestion(i)
+    local hit = suggHits[i]
+    if not hit then return end
+    if page == 2 then if not InCmp(hit.recipe.id) then ToggleCmp(hit.recipe.id) end else AddToList(hit.recipe.id) end
+    search:SetText("")
+    search:ClearFocus()
+    sugg:Hide()
+end
+
+local function PaintSelection()
+    for i, r in ipairs(suggRows) do
+        if i == suggSel then r.sel:Show() else r.sel:Hide() end
+    end
+end
+
+local function UpdateSuggestions()
+    local text = search:GetText()
+    suggHits = CB.Search(text, db.prof)
+    if #CB.Norm(text) < 2 then sugg:Hide(); return end
+    CB.ResetMemo()
+    for i = 1, 12 do
+        local r = suggRows[i]
+        local hit = suggHits[i]
+        if hit then
+            local rec = hit.recipe
+            r.icon:SetItem(rec.out)
+            r.name:SetText(CB.ColorName(rec.out))
+            local en = CB.EnName(rec.out)
+            local sub = (CB.PROF_NAMES[rec.prof] or "") .. " " .. rec.skill
+            if en and en ~= CB.Name(rec.out) then sub = "|cff9d9d9d" .. en .. "|r  ·  " .. sub end
+            if hit.via then sub = sub .. "  ·  " .. (FR and "utilise " or "uses ") .. CB.Name(hit.via) end
+            r.sub:SetText(sub)
+            local c, miss = CB.RecipeUnitCost(rec)
+            r.cost:SetText(Money(c, miss > 0))
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    if #suggHits == 0 then
+        suggRows[1]:Show()
+        suggRows[1].icon.itemID = nil
+        suggRows[1].icon.tex:SetTexture(134400)
+        suggRows[1].name:SetText("|cff9d9d9d" .. (FR and "Aucune recette ne correspond." or "No matching recipe.") .. "|r")
+        suggRows[1].sub:SetText(""); suggRows[1].cost:SetText("")
+        sugg:SetHeight(46)
+        suggSel = 0
+    else
+        sugg:SetHeight(#suggHits * 38 + 8)
+        suggSel = 1
+    end
+    PaintSelection()
+    sugg:Show()
+end
+
+local function BuildSearch(parent)
+    search = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
+    search:SetSize(360, 24)
+    search:SetPoint("TOPLEFT", 78, -32)
+    search:SetAutoFocus(false)
+    if search.Instructions then search.Instructions:SetText(T.SEARCH) end
+    search:HookScript("OnTextChanged", function(self, user)
+        if user then UpdateSuggestions() elseif self:GetText() == "" then sugg:Hide() end
+    end)
+    search:HookScript("OnEditFocusGained", UpdateSuggestions)
+    search:HookScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if not search:HasFocus() then sugg:Hide() end end) end)
+    search:SetScript("OnEnterPressed", function() ChooseSuggestion(suggSel) end)
+    search:SetScript("OnEscapePressed", function(self) self:ClearFocus(); sugg:Hide() end)
+    search:SetScript("OnArrowPressed", function(_, key)
+        if not sugg:IsShown() or #suggHits == 0 then return end
+        if key == "DOWN" then suggSel = math.min(#suggHits, suggSel + 1) elseif key == "UP" then suggSel = math.max(1, suggSel - 1) end
+        PaintSelection()
+    end)
+    search:SetAltArrowKeyMode(false)
+
+    sugg = Panel(parent)
+    sugg:SetFrameStrata("DIALOG")
+    sugg:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -6, -2)
+    sugg:SetWidth(520)
+    sugg:Hide()
+    for i = 1, 12 do
+        local r = CreateFrame("Button", nil, sugg)
+        r:SetSize(508, 36)
+        r:SetPoint("TOPLEFT", 6, -4 - (i - 1) * 38)
+        r.sel = r:CreateTexture(nil, "BACKGROUND")
+        r.sel:SetAllPoints()
+        r.sel:SetColorTexture(1, 0.82, 0, 0.15)
+        r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        r.icon = IconButton(r, 30)
+        r.icon:SetPoint("LEFT", 2, 0)
+        r.icon:EnableMouse(false)
+        r.name = Text(r, "GameFontHighlight")
+        r.name:SetPoint("TOPLEFT", 40, -3)
+        r.name:SetWidth(330)
+        r.sub = Text(r, "GameFontHighlightSmall")
+        r.sub:SetPoint("BOTTOMLEFT", 40, 3)
+        r.sub:SetWidth(330)
+        r.sub:SetTextColor(0.75, 0.68, 0.55)
+        r.cost = Text(r, "GameFontHighlight", "RIGHT")
+        r.cost:SetPoint("RIGHT", -6, 0)
+        r:SetScript("OnClick", function() ChooseSuggestion(i) end)
+        r:SetScript("OnEnter", function() suggSel = i; PaintSelection() end)
+        suggRows[i] = r
+    end
+end
+
+-- ---------- profession selector ----------
+local function SetProf(id)
+    db.prof = id
+    CB.Preload(id)
+    profBtn:SetText(CB.PROF_NAMES[id] or tostring(id))
+    if search:GetText() ~= "" then UpdateSuggestions() end
+    CB.Changed()
+end
+
+local function BuildProfButton(parent)
+    profBtn = Btn(parent, "", 150, 24)
+    profBtn:SetPoint("LEFT", search, "RIGHT", 12, 0)
+    profBtn:SetScript("OnClick", function(self)
+        local ids = {}
+        for id in pairs(CB.byProf) do if CB.PROF_NAMES[id] then ids[#ids + 1] = id end end
+        table.sort(ids, function(a, b) return CB.PROF_NAMES[a] < CB.PROF_NAMES[b] end)
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(self, function(_, root)
+                for _, id in ipairs(ids) do
+                    local n = #CB.byProf[id]
+                    root:CreateRadio(CB.PROF_NAMES[id] .. " (" .. n .. ")", function() return db.prof == id end, function() SetProf(id) end)
+                end
+            end)
+        else
+            local nextId = ids[1]
+            for i, id in ipairs(ids) do if id == db.prof then nextId = ids[i % #ids + 1] end end
+            SetProf(nextId)
+        end
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Page 1: bench (craft list + shopping list)
+--------------------------------------------------------------------------------
+
+local NODE_TAG = {
+    craft = "|cff3d9cff%s ×%d|r", stock = "|cff5fe04a%s|r", vendor = "|cffe8b437%s|r", ah = "|cff9d9d9d%s|r", manual = "|cffb65cff%s|r",
+}
+
+local function MakeCraftRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(404, 62)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.bg:SetColorTexture(1, 0.85, 0.5, 0.06)
+    r.icon = IconButton(r, 38)
+    r.icon:SetPoint("TOPLEFT", 4, -4)
+    r.name = Text(r, "GameFontNormal")
+    r.name:SetPoint("TOPLEFT", 48, -5)
+    r.name:SetWidth(220)
+    r.sub = Text(r, "GameFontHighlightSmall")
+    r.sub:SetPoint("TOPLEFT", 48, -21)
+    r.sub:SetWidth(250)
+    r.sub:SetTextColor(0.75, 0.68, 0.55)
+    r.del = CreateFrame("Button", nil, r, "UIPanelCloseButton")
+    r.del:SetSize(24, 24)
+    r.del:SetPoint("TOPRIGHT", 0, 0)
+    r.cost = Text(r, "GameFontHighlight", "RIGHT")
+    r.cost:SetPoint("TOPRIGHT", -28, -6)
+    r.unit = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.unit:SetPoint("TOPRIGHT", -28, -22)
+    r.unit:SetTextColor(0.75, 0.68, 0.55)
+    r.minus = Btn(r, "-", 22, 20)
+    r.minus:SetPoint("TOPLEFT", 48, -38)
+    r.qty = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
+    r.qty:SetSize(38, 18)
+    r.qty:SetPoint("LEFT", r.minus, "RIGHT", 8, 0)
+    r.qty:SetAutoFocus(false)
+    r.qty:SetNumeric(true)
+    r.qty:SetJustifyH("CENTER")
+    r.plus = Btn(r, "+", 22, 20)
+    r.plus:SetPoint("LEFT", r.qty, "RIGHT", 4, 0)
+    r.tree = Btn(r, T.TREE, 70, 20)
+    r.tree:SetPoint("LEFT", r.plus, "RIGHT", 10, 0)
+    r.cmp = Btn(r, T.CMP, 84, 20)
+    r.cmp:SetPoint("LEFT", r.tree, "RIGHT", 4, 0)
+    return r
+end
+
+local function MakeNodeRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(404, 20)
+    r.icon = IconButton(r, 16)
+    r.text = Text(r, "GameFontHighlightSmall")
+    r.cost = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.cost:SetPoint("RIGHT", -28, 0)
+    r.line = r:CreateTexture(nil, "BACKGROUND")
+    r.line:SetColorTexture(0.75, 0.6, 0.3, 0.5)
+    r.line:SetWidth(1)
+    return r
+end
+
+local function MakeShopRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(500, 34)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.icon = IconButton(r, 26)
+    r.icon:SetPoint("LEFT", 4, 0)
+    r.name = Text(r, "GameFontHighlight")
+    r.name:SetPoint("TOPLEFT", 36, -3)
+    r.name:SetWidth(150)
+    r.en = Text(r, "GameFontDisableSmall")
+    r.en:SetPoint("BOTTOMLEFT", 36, 3)
+    r.en:SetWidth(150)
+    r.need = Text(r, "GameFontHighlight", "RIGHT")
+    r.need:SetPoint("LEFT", 188, 0); r.need:SetWidth(36)
+    r.stock = Text(r, "GameFontHighlight", "RIGHT")
+    r.stock:SetPoint("LEFT", 226, 0); r.stock:SetWidth(36)
+    r.get = CreateFrame("Button", nil, r)
+    r.get:SetSize(72, 30)
+    r.get:SetPoint("LEFT", 266, 0)
+    r.get.text = Text(r.get, "GameFontHighlightSmall", "RIGHT")
+    r.get.text:SetAllPoints()
+    r.get.text:SetWordWrap(true)
+    r.get:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    r.price = CreateFrame("Button", nil, r)
+    r.price:SetSize(80, 30)
+    r.price:SetPoint("LEFT", 342, 0)
+    r.price.text = Text(r.price, "GameFontHighlightSmall", "RIGHT")
+    r.price.text:SetPoint("TOPRIGHT", 0, -3)
+    r.price.src = Text(r.price, "GameFontDisableSmall", "RIGHT")
+    r.price.src:SetPoint("BOTTOMRIGHT", 0, 2)
+    r.price:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    r.cost = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.cost:SetPoint("RIGHT", -4, 0)
+    r.cost:SetWidth(80)
+    return r
+end
+
+local function BuildBench(p)
+    local left = Panel(p)
+    left:SetPoint("TOPLEFT", 6, -4)
+    left:SetSize(440, 520)
+    local h1 = Header(left, T.LIST)
+    h1:SetPoint("TOPLEFT", 12, -10)
+    bench.listScroll = Scroll(left, 404, 474)
+    bench.listScroll:SetPoint("TOPLEFT", 8, -36)
+    bench.empty = Text(left, "GameFontDisable", "CENTER")
+    bench.empty:SetPoint("CENTER")
+    bench.empty:SetWordWrap(true)
+    bench.empty:SetText(T.EMPTY_LIST)
+    bench.craftPool = Pool(MakeCraftRow)
+    bench.nodePool = Pool(MakeNodeRow)
+    bench.open = {}
+
+    local right = Panel(p)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, 0)
+    right:SetSize(536, 520)
+    local h2 = Header(right, T.SHOP)
+    h2:SetPoint("TOPLEFT", 12, -10)
+    local cb = CreateFrame("CheckButton", nil, right, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("TOPRIGHT", -150, -6)
+    cb.label = Text(cb, "GameFontHighlightSmall")
+    cb.label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+    cb.label:SetText(T.USE_INV)
+    cb:SetScript("OnClick", function(self) db.useInv = self:GetChecked() and true or false; CB.Changed() end)
+    bench.useInv = cb
+
+    local cols = { { T.COL_ITEM, 36, "LEFT", 150 }, { T.COL_NEED, 188, "RIGHT", 36 }, { T.COL_STOCK, 226, "RIGHT", 36 },
+        { T.COL_GET, 266, "RIGHT", 72 }, { T.COL_UNIT, 342, "RIGHT", 80 }, { T.COL_COST, 416, "RIGHT", 80 } }
+    for _, c in ipairs(cols) do
+        local t = Text(right, "GameFontNormalSmall", c[3])
+        t:SetPoint("TOPLEFT", 8 + c[2], -40)
+        t:SetWidth(c[4])
+        t:SetText(c[1])
+    end
+    bench.shopScroll = Scroll(right, 500, 330)
+    bench.shopScroll:SetPoint("TOPLEFT", 8, -56)
+    bench.shopPool = Pool(MakeShopRow)
+    bench.shopEmpty = Text(right, "GameFontDisable", "CENTER")
+    bench.shopEmpty:SetPoint("CENTER", 0, 40)
+    bench.shopEmpty:SetText(T.EMPTY_SHOP)
+
+    local sep = right:CreateTexture(nil, "ARTWORK")
+    sep:SetColorTexture(0.75, 0.6, 0.3, 0.6)
+    sep:SetSize(512, 1)
+    sep:SetPoint("TOPLEFT", 10, -392)
+    bench.total = Text(right, "GameFontNormalHuge")
+    bench.total:SetPoint("TOPLEFT", 14, -402)
+    bench.totalLabel = Text(right, "GameFontNormalSmall")
+    bench.totalLabel:SetPoint("TOPLEFT", 14, -432)
+    bench.totalLabel:SetText(T.TOTAL)
+    bench.noInv = Text(right, "GameFontHighlightSmall", "RIGHT")
+    bench.noInv:SetPoint("TOPRIGHT", -14, -404)
+    bench.saved = Text(right, "GameFontHighlightSmall", "RIGHT")
+    bench.saved:SetPoint("TOPRIGHT", -14, -422)
+    bench.missing = Text(right, "GameFontRedSmall")
+    bench.missing:SetPoint("TOPLEFT", 14, -456)
+    bench.missing:SetWidth(500)
+    bench.missing:SetWordWrap(true)
+    bench.atr = Btn(right, T.ATR_LIST, 150, 24)
+    bench.atr:SetPoint("BOTTOMRIGHT", -12, 10)
+    bench.atr:SetScript("OnClick", function()
+        local plan = CB.Plan(db.list, db.useInv)
+        local ok, n = CB.MakeShoppingList(plan)
+        if ok then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_DONE:format(L.TITLE, n))
+        else print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_NONE) end
+    end)
+end
+
+local function NodeLine(r, node, depth, y, parent)
+    r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
+    local x = 30 + depth * 16
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("LEFT", x, 0)
+    r.icon:SetItem(node.id)
+    r.line:ClearAllPoints()
+    r.line:SetPoint("TOPLEFT", x - 9, 10)
+    r.line:SetHeight(20)
+    r.text:ClearAllPoints()
+    r.text:SetPoint("LEFT", x + 20, 0)
+    r.text:SetWidth(330 - x)
+    local tag
+    if node.how == "craft" then tag = NODE_TAG.craft:format(T.CRAFT, node.crafts)
+    elseif node.how == "stock" then tag = NODE_TAG.stock:format(T.STOCK)
+    elseif node.missing then tag = "|cffff5b3a?|r"
+    else tag = (NODE_TAG[node.how] or "%s"):format(T.SRC[node.how] or T.BUY) end
+    if node.stock and node.how ~= "stock" then tag = tag .. "  " .. NODE_TAG.stock:format(node.stock .. " " .. T.STOCK) end
+    r.text:SetText("|cffffd100" .. node.qty .. "×|r " .. CB.ColorName(node.id) .. "  " .. tag)
+    r.cost:SetText(node.how == "stock" and "" or Money(node.missing and node.cost == 0 and nil or node.cost, node.missing and node.cost > 0))
+end
+
+local function RenderBench()
+    bench.useInv:SetChecked(db.useInv)
+    bench.craftPool:Reset(); bench.nodePool:Reset(); bench.shopPool:Reset()
+    local child = bench.listScroll.child
+    local y = 0
+    local skill = CB.Skill(db.prof)
+    bench.empty:SetShown(#db.list == 0)
+    for _, e in ipairs(db.list) do
+        local rec = CB.recipes[e.id]
+        if rec then
+            local plan = CB.Plan({ { id = rec.id, qty = e.qty } }, db.useInv)
+            local unit, miss = CB.RecipeUnitCost(rec)
+            local r = bench.craftPool:Get(child)
+            r:SetPoint("TOPLEFT", 0, y)
+            r.icon:SetItem(rec.out)
+            r.name:SetText(CB.ColorName(rec.out))
+            local parts = { (CB.PROF_NAMES[rec.prof] or "") .. " " .. rec.skill }
+            local who = CB.KnownBy(rec.id)
+            if #who > 0 then parts[#parts + 1] = "|cff5fe04a" .. T.KNOWN .. " (" .. table.concat(who, ", ") .. ")|r"
+            else parts[#parts + 1] = T.UNKNOWN end
+            local s = CB.Skill(rec.prof)
+            if s and s < rec.skill then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
+            if miss > 0 then parts[#parts + 1] = "|cffff5b3a" .. T.PRICES_MISSING:format(miss) .. "|r" end
+            r.sub:SetText(table.concat(parts, "  ·  "))
+            r.cost:SetText(Money(plan.total, plan.roots[1] and plan.roots[1].missing))
+            r.unit:SetText(Money(unit, miss > 0) .. " " .. T.PER_UNIT)
+            r.qty:SetText(tostring(e.qty))
+            r.qty:SetScript("OnEnterPressed", function(self) e.qty = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); self:ClearFocus(); CB.Changed() end)
+            r.qty:SetScript("OnEditFocusLost", function(self) local v = math.max(1, math.min(9999, tonumber(self:GetText()) or 1)); if v ~= e.qty then e.qty = v; CB.Changed() end end)
+            r.minus:SetScript("OnClick", function() e.qty = math.max(1, e.qty - 1); e.ex = nil; CB.Changed() end)
+            r.plus:SetScript("OnClick", function() e.qty = e.qty + 1; e.ex = nil; CB.Changed() end)
+            r.del:SetScript("OnClick", function() for i, x in ipairs(db.list) do if x == e then table.remove(db.list, i) break end end; CB.Changed() end)
+            r.tree:SetScript("OnClick", function() bench.open[rec.id] = not bench.open[rec.id]; CB.Changed() end)
+            r.tree:SetText((bench.open[rec.id] and "- " or "+ ") .. T.TREE)
+            r.cmp:SetScript("OnClick", function() ToggleCmp(rec.id) end)
+            r.cmp:SetText((InCmp(rec.id) and "|cff5fe04a" or "") .. T.CMP)
+            y = y - 64
+            if bench.open[rec.id] and plan.roots[1] then
+                local function Walk(node, depth)
+                    for _, k in ipairs(node.kids or {}) do
+                        local nr = bench.nodePool:Get(child)
+                        NodeLine(nr, k, depth, y, child)
+                        y = y - 20
+                        Walk(k, depth + 1)
+                    end
+                end
+                Walk(plan.roots[1], 1)
+                y = y - 6
+            end
+        end
+    end
+    child:SetHeight(math.max(10, -y))
+
+    -- shopping list
+    local plan = CB.Plan(db.list, db.useInv)
+    local rows = {}
+    for id, a in pairs(plan.agg) do
+        if a.buy > 0 or a.stock > 0 or (a.craft > 0 and CB.makers[id]) then
+            a.id = id
+            rows[#rows + 1] = a
+        end
+    end
+    table.sort(rows, function(a, b)
+        if (a.craft > 0) ~= (b.craft > 0) then return a.craft > 0 end
+        if a.cost ~= b.cost then return a.cost > b.cost end
+        return a.id < b.id
+    end)
+    local sc = bench.shopScroll.child
+    local sy, missing = 0, 0
+    bench.shopEmpty:SetShown(#db.list == 0)
+    for i, a in ipairs(rows) do
+        local id = a.id
+        local r = bench.shopPool:Get(sc)
+        r:SetPoint("TOPLEFT", 0, sy)
+        r.bg:SetColorTexture(1, 0.85, 0.5, i % 2 == 0 and 0.05 or 0)
+        r.icon:SetItem(id)
+        r.name:SetText(CB.ColorName(id))
+        local en = CB.EnName(id)
+        r.en:SetText(en and en ~= CB.Name(id) and en or "")
+        r.need:SetText(a.need)
+        r.stock:SetText(a.stock > 0 and ("|cff5fe04a" .. a.stock .. "|r") or (db.useInv and "0" or "-"))
+        local get
+        if a.craft > 0 then
+            get = "|cff3d9cff" .. a.craft .. " " .. T.CRAFT .. "|r" .. (a.buy > 0 and ("\n" .. a.buy .. " " .. T.BUY) or "")
+        else
+            get = a.buy > 0 and (a.buy .. " " .. T.BUY) or "-"
+        end
+        local mode = db.modes[id] or "auto"
+        if CB.makers[id] then get = get .. "\n|cff9d9d9d" .. T.MODE[mode] .. "|r" end
+        r.get.text:SetText(get)
+        r.get:SetScript("OnClick", CB.makers[id] and function()
+            db.modes[id] = (mode == "auto" and "buy") or (mode == "buy" and "craft") or nil
+            CB.Changed()
+        end or nil)
+        r.get:SetScript("OnEnter", CB.makers[id] and function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(T.MODE_TIP); GameTooltip:Show()
+        end or nil)
+        r.get:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        local price, src = CB.Price(id)
+        r.price.text:SetText(Money(price))
+        r.price.src:SetText(T.SRC[src or "none"])
+        r.price:SetScript("OnClick", function() EditPrice(id) end)
+        if a.missing then missing = missing + 1 end
+        if a.craft > 0 and a.buy == 0 then r.cost:SetText("|cff9d9d9d—|r") else r.cost:SetText(Money(a.missing and a.cost == 0 and nil or a.cost, a.missing and a.cost > 0)) end
+        sy = sy - 36
+    end
+    sc:SetHeight(math.max(10, -sy))
+
+    bench.total:SetText(#db.list > 0 and Money(plan.total) or "")
+    if db.useInv and #db.list > 0 then
+        local full = CB.Plan(db.list, false)
+        bench.noInv:SetText(T.NO_INV .. " : " .. Money(full.total))
+        bench.saved:SetText(T.SAVED .. " : |cff5fe04a" .. GetMoneyString(math.floor(full.total - plan.total + 0.5), true) .. "|r")
+    else
+        bench.noInv:SetText(""); bench.saved:SetText("")
+    end
+    bench.missing:SetText(missing > 0 and T.MISSING:format(missing) or "")
+    bench.atr:SetEnabled(CB.HasAuctionator() and #db.list > 0)
+end
+
+--------------------------------------------------------------------------------
+-- Page 2: compare
+--------------------------------------------------------------------------------
+
+local PAL = { { 0.91, 0.71, 0.22 }, { 0.24, 0.61, 1 }, { 0.71, 0.36, 1 }, { 0.12, 1, 0 }, { 1, 0.5, 0 },
+    { 1, 0.36, 0.23 }, { 0.25, 0.78, 0.92 }, { 0.96, 0.55, 0.73 }, { 0.78, 0.61, 0.43 }, { 0.62, 0.62, 0.62 } }
+
+local function MakeCmpBlock(parent)
+    local b = Panel(parent)
+    b:SetBackdropColor(0.12, 0.08, 0.04, 0.9)
+    b:SetWidth(920)
+    b.icon = IconButton(b, 40)
+    b.icon:SetPoint("TOPLEFT", 10, -10)
+    b.name = Text(b, "GameFontNormalLarge")
+    b.name:SetPoint("TOPLEFT", 58, -10)
+    b.name:SetWidth(420)
+    b.sub = Text(b, "GameFontHighlightSmall")
+    b.sub:SetPoint("TOPLEFT", 58, -32)
+    b.sub:SetWidth(420)
+    b.sub:SetTextColor(0.75, 0.68, 0.55)
+    b.cost = Text(b, "GameFontHighlightLarge", "RIGHT")
+    b.cost:SetPoint("TOPRIGHT", -200, -12)
+    b.delta = Text(b, "GameFontNormalSmall", "RIGHT")
+    b.delta:SetPoint("TOPRIGHT", -200, -34)
+    b.best = b:CreateTexture(nil, "OVERLAY")
+    b.best:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+    b.best:SetSize(18, 18)
+    b.best:SetPoint("RIGHT", b.cost, "LEFT", -6, 0)
+    b.rm = Btn(b, T.REMOVE, 90, 22)
+    b.rm:SetPoint("TOPRIGHT", -10, -10)
+    b.add = Btn(b, T.TO_BENCH, 130, 22)
+    b.add:SetPoint("TOPRIGHT", -10, -36)
+    b.barBg = b:CreateTexture(nil, "ARTWORK")
+    b.barBg:SetColorTexture(0, 0, 0, 0.5)
+    b.barBg:SetPoint("TOPLEFT", 58, -58)
+    b.barBg:SetSize(840, 12)
+    b.segs, b.lines = {}, {}
+    b.info = Text(b, "GameFontHighlightSmall")
+    b.info:SetTextColor(0.8, 0.75, 0.65)
+    return b
+end
+
+local function BuildCompare(p)
+    cmp.scroll = Scroll(p, 930, 516)
+    cmp.scroll:SetPoint("TOPLEFT", 6, -6)
+    cmp.pool = Pool(MakeCmpBlock)
+    cmp.empty = Text(p, "GameFontDisable", "CENTER")
+    cmp.empty:SetPoint("CENTER")
+    cmp.empty:SetWordWrap(true)
+    cmp.empty:SetText(T.EMPTY_CMP)
+end
+
+local function RenderCompare()
+    cmp.pool:Reset()
+    cmp.empty:SetShown(#db.cmp == 0)
+    local own = CB.Owned()
+    local res = {}
+    for _, id in ipairs(db.cmp) do
+        local rec = CB.recipes[id]
+        if rec then
+            local full = CB.Plan({ { id = id, qty = rec.min } }, false)
+            local withInv = CB.Plan({ { id = id, qty = rec.min } }, true)
+            local _, miss = CB.RecipeUnitCost(rec)
+            res[#res + 1] = { rec = rec, unit = full.total / rec.min, inv = withInv.total / rec.min, root = full.roots[1], miss = miss }
+        end
+    end
+    local best
+    for _, x in ipairs(res) do if x.miss == 0 and (not best or x.unit < best) then best = x.unit end end
+    local child = cmp.scroll.child
+    local y = 0
+    for _, x in ipairs(res) do
+        local b = cmp.pool:Get(child)
+        b:SetPoint("TOPLEFT", 0, y)
+        local rec = x.rec
+        b.icon:SetItem(rec.out)
+        b.name:SetText(CB.ColorName(rec.out))
+        local en = CB.EnName(rec.out)
+        local who = CB.KnownBy(rec.id)
+        b.sub:SetText((en and en ~= CB.Name(rec.out) and ("|cff9d9d9d" .. en .. "|r  ·  ") or "") .. (CB.PROF_NAMES[rec.prof] or "") .. " " .. rec.skill
+            .. (#who > 0 and ("  ·  |cff5fe04a" .. T.KNOWN .. "|r") or "") .. (x.miss > 0 and ("  ·  |cffff5b3a" .. T.PRICES_MISSING:format(x.miss) .. "|r") or ""))
+        b.cost:SetText(Money(x.unit, x.miss > 0) .. " " .. T.PER_UNIT)
+        local isBest = best and x.miss == 0 and x.unit == best and #res > 1
+        b.best:SetShown(isBest)
+        if isBest then b.delta:SetText("|cffffd100" .. T.BEST .. "|r")
+        elseif best and x.unit > best then b.delta:SetText("|cffff5b3a" .. T.MORE:format(GetMoneyString(math.floor(x.unit - best + 0.5), true)) .. "|r")
+        else b.delta:SetText("") end
+        b:SetBackdropBorderColor(isBest and 1 or 0.75, isBest and 0.82 or 0.6, isBest and 0 or 0.3, 1)
+        b.rm:SetScript("OnClick", function() ToggleCmp(rec.id) end)
+        b.add:SetScript("OnClick", function() AddToList(rec.id) end)
+        -- stacked bar + legend
+        for _, s in ipairs(b.segs) do s:Hide() end
+        for _, l in ipairs(b.lines) do l:Hide() end
+        local tot = (x.root and x.root.cost > 0) and x.root.cost or 1
+        local bx = 0
+        local kids = x.root and x.root.kids or {}
+        for i, k in ipairs(kids) do
+            local col = PAL[(i - 1) % #PAL + 1]
+            local s = b.segs[i]
+            if not s then s = b:CreateTexture(nil, "OVERLAY"); b.segs[i] = s end
+            local w = 840 * k.cost / tot
+            s:ClearAllPoints()
+            s:SetPoint("TOPLEFT", b.barBg, "TOPLEFT", bx, 0)
+            s:SetSize(math.max(0.01, w), 12)
+            s:SetColorTexture(col[1], col[2], col[3], 1)
+            s:SetShown(w > 0)
+            bx = bx + w
+            local l = b.lines[i]
+            if not l then
+                l = CreateFrame("Frame", nil, b)
+                l:SetSize(410, 18)
+                l.sw = l:CreateTexture(nil, "ARTWORK"); l.sw:SetSize(10, 10); l.sw:SetPoint("LEFT")
+                l.icon = IconButton(l, 16); l.icon:SetPoint("LEFT", 14, 0)
+                l.text = Text(l, "GameFontHighlightSmall"); l.text:SetPoint("LEFT", 34, 0); l.text:SetWidth(270)
+                l.cost = Text(l, "GameFontHighlightSmall", "RIGHT"); l.cost:SetPoint("RIGHT")
+                b.lines[i] = l
+            end
+            l:ClearAllPoints()
+            local colIdx, rowIdx = (i - 1) % 2, math.floor((i - 1) / 2)
+            l:SetPoint("TOPLEFT", 58 + colIdx * 430, -78 - rowIdx * 18)
+            l.sw:SetColorTexture(col[1], col[2], col[3], 1)
+            l.icon:SetItem(k.id)
+            l.text:SetText(k.qty .. "× " .. CB.ColorName(k.id) .. (k.how == "craft" and ("  |cff3d9cff" .. T.CRAFT .. "|r") or ""))
+            l.cost:SetText(Money(k.missing and k.cost == 0 and nil or k.cost, k.missing and k.cost > 0))
+            l:Show()
+        end
+        local legendH = math.ceil(#kids / 2) * 18
+        b.info:ClearAllPoints()
+        b.info:SetPoint("TOPLEFT", 58, -84 - legendH)
+        b.info:SetText(T.WITH_INV .. " : " .. Money(x.inv) .. "     " .. T.VENDOR_SELL .. " : " .. Money(CB.SellPrice(rec.out))
+            .. "     " .. T.IN_BAGS .. " : " .. (own[rec.out] or 0))
+        local hgt = 106 + legendH
+        b:SetHeight(hgt)
+        y = y - hgt - 8
+    end
+    child:SetHeight(math.max(10, -y))
+end
+
+--------------------------------------------------------------------------------
+-- Page 3: inventory & prices
+--------------------------------------------------------------------------------
+
+local function MakeCharRow(parent)
+    local r = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    r:SetSize(24, 24)
+    r.name = Text(r, "GameFontHighlight")
+    r.name:SetPoint("TOPLEFT", r, "TOPRIGHT", 2, -1)
+    r.info = Text(r, "GameFontDisableSmall")
+    r.info:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+    return r
+end
+
+local function MakePriceRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(600, 30)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.icon = IconButton(r, 24)
+    r.icon:SetPoint("LEFT", 4, 0)
+    r.name = Text(r, "GameFontHighlight")
+    r.name:SetPoint("TOPLEFT", 34, -2); r.name:SetWidth(230)
+    r.en = Text(r, "GameFontDisableSmall")
+    r.en:SetPoint("BOTTOMLEFT", 34, 2); r.en:SetWidth(230)
+    r.price = CreateFrame("Button", nil, r)
+    r.price:SetSize(120, 28)
+    r.price:SetPoint("LEFT", 270, 0)
+    r.price.text = Text(r.price, "GameFontHighlight", "RIGHT")
+    r.price.text:SetPoint("TOPRIGHT", 0, -2)
+    r.price.src = Text(r.price, "GameFontDisableSmall", "RIGHT")
+    r.price.src:SetPoint("BOTTOMRIGHT", 0, 2)
+    r.price:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    r.stock = Text(r, "GameFontHighlight", "RIGHT")
+    r.stock:SetPoint("LEFT", 400, 0); r.stock:SetWidth(60)
+    r.used = Text(r, "GameFontDisableSmall", "RIGHT")
+    r.used:SetPoint("LEFT", 470, 0); r.used:SetWidth(110)
+    return r
+end
+
+local CLASS_HEX = function(cls)
+    local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    return c and c.colorStr and ("|c" .. c.colorStr) or "|cffffffff"
+end
+
+local function BuildInventory(p)
+    local left = Panel(p)
+    left:SetPoint("TOPLEFT", 6, -4)
+    left:SetSize(330, 520)
+    local h = Header(left, T.CHARS)
+    h:SetPoint("TOPLEFT", 12, -10)
+    inv.help = Text(left, "GameFontHighlightSmall")
+    inv.help:SetPoint("TOPLEFT", 12, -34)
+    inv.help:SetWidth(306)
+    inv.help:SetWordWrap(true)
+    inv.help:SetTextColor(0.75, 0.68, 0.55)
+    inv.help:SetText(T.CHARS_HELP)
+    inv.charScroll = Scroll(left, 300, 400)
+    inv.charScroll:SetPoint("TOPLEFT", 10, -90)
+    inv.charPool = Pool(MakeCharRow)
+    inv.atr = Text(left, "GameFontRedSmall")
+    inv.atr:SetPoint("BOTTOMLEFT", 12, 10)
+    inv.atr:SetWidth(306)
+    inv.atr:SetWordWrap(true)
+
+    local right = Panel(p)
+    right:SetPoint("TOPLEFT", left, "TOPRIGHT", 6, 0)
+    right:SetSize(640, 520)
+    local h2 = Header(right, T.PRICES)
+    h2:SetPoint("TOPLEFT", 12, -10)
+    inv.filter = CreateFrame("EditBox", nil, right, "SearchBoxTemplate")
+    inv.filter:SetSize(200, 20)
+    inv.filter:SetPoint("TOPLEFT", 200, -8)
+    inv.filter:SetAutoFocus(false)
+    if inv.filter.Instructions then inv.filter.Instructions:SetText(T.FILTER) end
+    inv.filter:HookScript("OnTextChanged", function() CB.Changed() end)
+    local reset = Btn(right, T.RESET_MANUAL, 190, 22)
+    reset:SetPoint("TOPRIGHT", -10, -7)
+    reset:SetScript("OnClick", function() wipe(db.manual); CB.Changed() end)
+    inv.priceScroll = Scroll(right, 600, 470)
+    inv.priceScroll:SetPoint("TOPLEFT", 8, -40)
+    inv.pricePool = Pool(MakePriceRow)
+end
+
+local function RenderInventory()
+    inv.charPool:Reset(); inv.pricePool:Reset()
+    local keys = {}
+    for k in pairs(db.chars) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local y = 0
+    for _, k in ipairs(keys) do
+        local c = db.chars[k]
+        local r = inv.charPool:Get(inv.charScroll.child)
+        r:SetPoint("TOPLEFT", 0, y)
+        r:SetChecked(db.selChars[k] ~= false)
+        r:SetScript("OnClick", function(self) if self:GetChecked() then db.selChars[k] = nil else db.selChars[k] = false end; CB.Changed() end)
+        r.name:SetText(CLASS_HEX(c.class) .. k .. "|r")
+        local n = 0
+        for _, src in ipairs({ c.bags, c.bank }) do for _, v in pairs(src or {}) do n = n + v end end
+        local skills = {}
+        for prof, s in pairs(c.skills or {}) do if CB.PROF_NAMES[prof] then skills[#skills + 1] = T.SKILL:format(CB.PROF_NAMES[prof], s[1]) end end
+        r.info:SetText(T.ITEMS:format(n) .. "  ·  " .. (c.bankAt and T.BANK_SEEN:format(date("%d/%m", c.bankAt)) or T.BANK_NEVER)
+            .. (#skills > 0 and ("\n" .. table.concat(skills, ", ")) or ""))
+        y = y - 46
+    end
+    inv.charScroll.child:SetHeight(math.max(10, -y))
+    inv.atr:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
+
+    -- reagents of the selected profession
+    local own = CB.Owned()
+    local seen, ids = {}, {}
+    for _, rec in ipairs(CB.byProf[db.prof] or {}) do
+        for _, x in ipairs(rec.re) do if not seen[x[1]] then seen[x[1]] = true; ids[#ids + 1] = x[1] end end
+    end
+    local f = CB.Norm(inv.filter:GetText())
+    local list = {}
+    for _, id in ipairs(ids) do
+        if f == "" or CB.Norm(CB.Name(id)):find(f, 1, true) or CB.Norm(CB.EnName(id) or ""):find(f, 1, true) then list[#list + 1] = id end
+    end
+    table.sort(list, function(a, b) return CB.Norm(CB.Name(a)) < CB.Norm(CB.Name(b)) end)
+    local py = 0
+    for i, id in ipairs(list) do
+        local r = inv.pricePool:Get(inv.priceScroll.child)
+        r:SetPoint("TOPLEFT", 0, py)
+        r.bg:SetColorTexture(1, 0.85, 0.5, i % 2 == 0 and 0.05 or 0)
+        r.icon:SetItem(id)
+        r.name:SetText(CB.ColorName(id))
+        local en = CB.EnName(id)
+        r.en:SetText(en and en ~= CB.Name(id) and en or "")
+        local price, src = CB.Price(id)
+        r.price.text:SetText(Money(price))
+        local s = T.SRC[src or "none"]
+        if src == "ah" then
+            local age = CB.AuctionAge(id)
+            if age then s = s .. " · " .. (age == 0 and T.AGE0 or T.AGE:format(age)) end
+        end
+        r.price.src:SetText(s)
+        r.price:SetScript("OnClick", function() EditPrice(id) end)
+        r.stock:SetText(own[id] and ("|cff5fe04a" .. own[id] .. "|r") or "")
+        local users = 0
+        for _, u in ipairs(CB.users[id] or {}) do if u.prof == db.prof then users = users + 1 end end
+        r.used:SetText(T.USED_IN:format(users))
+        py = py - 32
+    end
+    inv.priceScroll.child:SetHeight(math.max(10, -py))
+end
+
+--------------------------------------------------------------------------------
+-- Frame + tabs
+--------------------------------------------------------------------------------
+
+local function SetPage(i)
+    page = i
+    PanelTemplates_SetTab(frame, i)
+    for k, pg in ipairs(pages) do pg:SetShown(k == i) end
+    if search and search.Instructions then
+        search.Instructions:SetText(i == 2 and (FR and "Ajouter au comparateur…" or "Add to comparison…") or T.SEARCH)
+    end
+    CB.Refresh()
+end
+
+local function Build()
+    if frame then return end
+    frame = CreateFrame("Frame", "CraftBenchFrame", UIParent, "ButtonFrameTemplate")
+    frame:SetSize(W, H)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("HIGH")
+    frame:SetToplevel(true)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    if frame.SetTitle then frame:SetTitle(L.TITLE) elseif frame.TitleText then frame.TitleText:SetText(L.TITLE) end
+    local portrait = frame.PortraitContainer and frame.PortraitContainer.portrait or frame.portrait
+    if portrait then portrait:SetTexture("Interface\\Icons\\Trade_Tailoring") end
+    tinsert(UISpecialFrames, "CraftBenchFrame")
+    frame:Hide()
+
+    BuildSearch(frame)
+    BuildProfButton(frame)
+    atrNote = Text(frame, "GameFontDisableSmall", "RIGHT")
+    atrNote:SetPoint("TOPRIGHT", -16, -38)
+
+    for i = 1, 3 do
+        local pg = CreateFrame("Frame", nil, frame)
+        pg:SetPoint("TOPLEFT", 10, -66)
+        pg:SetPoint("BOTTOMRIGHT", -10, 30)
+        pages[i] = pg
+    end
+    BuildBench(pages[1])
+    BuildCompare(pages[2])
+    BuildInventory(pages[3])
+
+    local labels = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV }
+    for i = 1, 3 do
+        local tab = CreateFrame("Button", "CraftBenchFrameTab" .. i, frame, "PanelTabButtonTemplate")
+        tab:SetID(i)
+        tab:SetText(labels[i])
+        if i == 1 then tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
+        else tab:SetPoint("LEFT", _G["CraftBenchFrameTab" .. (i - 1)], "RIGHT", -14, 0) end
+        tab:SetScript("OnClick", function() SetPage(i) end)
+        if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
+    end
+    PanelTemplates_SetNumTabs(frame, 3)
+    frame:SetScript("OnShow", function() CB.Changed() end)
+end
+
+function CB.IsShown() return frame and frame:IsShown() end
+
+function CB.Refresh()
+    if not (frame and frame:IsShown()) then return end
+    CB.ResetMemo()
+    local tabs = { T.TAB_BENCH .. " (" .. #db.list .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV }
+    for i = 1, 3 do
+        local tab = _G["CraftBenchFrameTab" .. i]
+        tab:SetText(tabs[i])
+        if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
+    end
+    atrNote:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
+    if page == 1 then RenderBench() elseif page == 2 then RenderCompare() else RenderInventory() end
+end
+
+function CraftBench_Toggle()
+    if not CB.LoadRecipes() then return end
+    Build()
+    if frame:IsShown() then frame:Hide(); return end
+    if not CB.byProf[db.prof] then db.prof = 197 end
+    SetProf(db.prof)
+    frame:Show()
+    SetPage(page)
+end
+
+-- open on a recipe (from the profession window)
+local function OpenOnRecipe(recipeID)
+    if not CB.LoadRecipes() then return end
+    Build()
+    local rec = recipeID and CB.recipes[recipeID]
+    if rec then
+        if rec.prof ~= db.prof then db.prof = rec.prof end
+        AddToList(rec.id)
+    end
+    SetProf(db.prof)
+    frame:Show()
+    SetPage(1)
+end
+
+--------------------------------------------------------------------------------
+-- Profession window button (side tab, above ForeverRecipeBook's)
+--------------------------------------------------------------------------------
+
+local function SelectedRecipe()
+    local pf = rawget(_G, "ProfessionsFrame")
+    local form = pf and pf.CraftingPage and pf.CraftingPage.SchematicForm
+    if form then
+        local ok, info = pcall(function() return form.GetRecipeInfo and form:GetRecipeInfo() or form.currentRecipeInfo end)
+        if ok and info and info.recipeID then return info.recipeID end
+    end
+end
+
+function CB.AttachProfessionButton()
+    if InCombatLockdown() then return end
+    for _, name in ipairs({ "ProfessionsFrame", "TradeSkillFrame" }) do
+        local parent = rawget(_G, name)
+        if parent and not parent.craftBenchButton then
+            local ok, b = pcall(CreateFrame, "Frame", nil, parent, "LargeSideTabButtonTemplate")
+            if ok and b then
+                parent.craftBenchButton = b
+                b:SetFrameLevel(parent:GetFrameLevel() + 30)
+                b:EnableMouse(true)
+                if b.SetFillToInterior then b:SetFillToInterior(true) end
+                if b.SetChecked then b:SetChecked(false) end
+                -- ForeverRecipeBook sits at y = 82, Blizzard's training tab below it
+                b:SetPoint("BOTTOMLEFT", parent, "BOTTOMRIGHT", 0, 130)
+                if b.Icon then b.Icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02") end
+                if b.SetCustomOnMouseUpHandler then
+                    b:SetCustomOnMouseUpHandler(function(self, button, upInside)
+                        if self.SetChecked then self:SetChecked(false) end
+                        if button == "LeftButton" and upInside then OpenOnRecipe(SelectedRecipe()) end
+                    end)
+                else
+                    b:SetScript("OnMouseUp", function() OpenOnRecipe(SelectedRecipe()) end)
+                end
+                b:HookScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:AddLine("|cff4fb5ff" .. L.TITLE .. "|r |cffffd100by Maels Nikita|r")
+                    GameTooltip:AddLine(T.PROF_TIP, 1, 1, 1)
+                    GameTooltip:Show()
+                end)
+                b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+                b:Show()
+            end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Minimap button (same look as the author's other addons)
+--------------------------------------------------------------------------------
+
+local mm
+local function PlaceButton()
+    local angle = math.rad(db.minimap.angle or 200)
+    local r = (Minimap:GetWidth() / 2) + 5
+    mm:ClearAllPoints()
+    mm:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+end
+
+local function DragButton()
+    local mx, my = Minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local scale = Minimap:GetEffectiveScale()
+    db.minimap.angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx)) % 360
+    PlaceButton()
+end
+
+local function CreateMinimapButton()
+    if mm or not Minimap then return end
+    mm = CreateFrame("Button", "CraftBench_MinimapButton", Minimap)
+    mm:SetSize(31, 31)
+    mm:SetFrameStrata("MEDIUM")
+    mm:SetFrameLevel(8)
+    mm:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mm:RegisterForDrag("LeftButton")
+    mm:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    local bg = mm:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    bg:SetSize(20, 20)
+    bg:SetPoint("TOPLEFT", 7, -5)
+    local icon = mm:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\Icons\\Trade_Tailoring")
+    icon:SetSize(19, 19)
+    icon:SetPoint("TOPLEFT", 6, -5)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local border = mm:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    border:SetSize(53, 53)
+    border:SetPoint("TOPLEFT")
+    mm:SetScript("OnClick", function() CraftBench_Toggle() end)
+    mm:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", DragButton) end)
+    mm:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    mm:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cff4fb5ff" .. L.TITLE .. "|r |cffffd100by Maels Nikita|r")
+        for _, row in ipairs(T.TIP_LINES) do GameTooltip:AddDoubleLine(row[1], row[2], 0.8, 0.8, 0.8, 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    PlaceButton()
+    mm:SetShown(not db.minimap.hide)
+end
+
+--------------------------------------------------------------------------------
+-- Entry points
+--------------------------------------------------------------------------------
+
+SLASH_CRAFTBENCH1 = "/etabli"
+SLASH_CRAFTBENCH2 = "/craftbench"
+SlashCmdList.CRAFTBENCH = function(msg)
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "bouton" or msg == "button" then
+        db.minimap.hide = not db.minimap.hide
+        if mm then mm:SetShown(not db.minimap.hide) end
+        return
+    end
+    CraftBench_Toggle()
+end
+
+function CB.OnLogin()
+    db = CraftBenchDB
+    CreateMinimapButton()
+    CB.AttachProfessionButton()
+end

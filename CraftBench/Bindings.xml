@@ -1,0 +1,3 @@
+<Bindings>
+	<Binding name="CRAFTBENCH_TOGGLE" header="CRAFTBENCH" category="ADDONS">CraftBench_Toggle()</Binding>
+</Bindings>
