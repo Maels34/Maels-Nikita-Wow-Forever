@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.6.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.7.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -33,6 +33,7 @@ Combien coûte une fabrication en matériaux, et que reste-t-il à acheter ? Che
 - Avec OneForAll : un bouton « Établi de l'artisan » sur son assistant de progression envoie les recettes du plan et leur nombre de fabrications dans l'établi (OneForAll n'est pas modifié).
 - Liste à l'écran : une petite fenêtre déplaçable qui reste affichée en jeu, avec les recettes épinglées (« + Liste » sur une carte de l'établi) (- / + / retirer), les matériaux possédés / requis et sa propre recherche pour ajouter des recettes à la volée (clic droit sur le bouton de minicarte, ou `/etabli suivi`).
 - Avec OneForAll : chaque carte de l'établi indique combien de membres de la guilde connaissent la recette ; survole-la pour savoir qui, en vert en ligne, en gris hors ligne.
+- Survole le nom d'une recette dans l'établi : où l'apprendre (maître, marchand avec zone et coordonnées, butin, quête…) et, pour un patron, son prix à l'HV.
 
 ## GatherMate Forever
 

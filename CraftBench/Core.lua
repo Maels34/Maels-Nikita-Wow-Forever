@@ -623,6 +623,49 @@ function CB.Changed()
 end
 
 --------------------------------------------------------------------------------
+-- Where a recipe is learned, from ForeverRecipeBook's per-profession data (its
+-- LoadOnDemand module is loaded the first time it is asked for). Returns
+-- { type, summary, patterns = {itemID...}, vendors = { {name, zone, x, y, cost} } }
+-- or nil when the book has no entry.
+--------------------------------------------------------------------------------
+local FRB_MODULES = { [185] = "Cooking", [197] = "Tailoring", [333] = "Enchanting", [171] = "Alchemy",
+    [202] = "Engineering", [164] = "Blacksmithing", [165] = "Leatherworking", [129] = "FirstAid" }
+local srcTried = {}
+function CB.RecipeSource(rec)
+    local A = rawget(_G, "ForeverRecipeBookData")
+    if not (A and A.Recipes) then return nil end
+    local r = A.Recipes[rec.id]
+    if not r and not srcTried[rec.prof] and FRB_MODULES[rec.prof] then
+        srcTried[rec.prof] = true
+        if A.ProfessionLoaders and not A.ProfessionLoaders[rec.prof] then
+            local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+            if load then pcall(load, "ForeverRecipeBook_" .. FRB_MODULES[rec.prof]) end
+        end
+        if A.ProfessionLoaders and A.ProfessionLoaders[rec.prof] then pcall(A.ProfessionLoaders[rec.prof]) end
+        r = A.Recipes[rec.id]
+    end
+    if type(r) ~= "table" then return nil end
+    local out = { type = r.sourceType, summary = r.sourceSummary, patterns = {}, vendors = {} }
+    local pat = {}
+    for _, id in ipairs(r.recipeItemIDs or {}) do out.patterns[#out.patterns + 1] = id; pat[id] = true end
+    if next(pat) and A.VendorSales then
+        for _, v in pairs(A.VendorSales) do
+            if type(v) == "table" and pat[v.itemID] and #out.vendors < 4 then
+                local npc = A.NPCs and A.NPCs[v.npcID]
+                local loc = npc and npc.locations and npc.locations[1]
+                local zone = loc and A.Zones and A.Zones[loc.zoneID]
+                out.vendors[#out.vendors + 1] = {
+                    name = npc and npc.name or "?", zone = zone and zone.name,
+                    x = loc and loc.coordinates and loc.coordinates.x, y = loc and loc.coordinates and loc.coordinates.y,
+                    cost = v.costCopper, faction = v.faction,
+                }
+            end
+        end
+    end
+    return out
+end
+
+--------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
 
