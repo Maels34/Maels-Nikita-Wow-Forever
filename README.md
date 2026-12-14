@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.7.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.7.3 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
@@ -29,7 +29,7 @@ How much does a craft cost in materials, and what do you still have to buy? Sear
 - Crafting tree, side-by-side comparison of several crafts (one quantity for all, or one per recipe), AH resale value and profit after the 5% cut, one-click Auctionator shopping list.
 - Tracks the bags of each character at login and the bank when you open it; marks recipes your characters know.
 - Opens from its minimap button, a key binding, the tab on the profession window (adds the selected recipe), or `/craftbench`.
-- Two looks: the classic game frame or a flat dark one (button at the top right, or `/craftbench skin`).
+- Two looks: the classic game frame or a flat dark one with a side menu for the pages (button at the top right, or `/craftbench skin`).
 - With OneForAll: a "Craft Bench" button on its skill-up assistant sends the planned recipes and their number of crafts to the bench (OneForAll itself is not modified).
 - On-screen list: a small movable window that stays up while you play, with the recipes you pin ("+ List" on a bench card) (- / + / remove), the materials you own against what is needed, and its own search to add recipes on the fly (right-click the minimap button, or `/craftbench list`).
 - With OneForAll: each bench card shows how many guild members know the recipe; hover it for who, green when online, grey when offline.

@@ -9,7 +9,8 @@
 --   * Inventory is tracked by this addon: bags of every character at login,
 --     bank whenever it is open, known recipes and skill whenever a profession
 --     window is open. Saved account-wide in CraftBenchDB.
--- Core.lua = data, tracking and cost engine. UI.lua = the window and buttons.
+-- Core.lua = data, tracking and cost engine. The interface is split in
+-- Locale, Widgets, Bench, Compare, UI (main window), Tracker and OneForAll.
 --------------------------------------------------------------------------------
 
 local ADDON, ns = ...
