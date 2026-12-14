@@ -331,6 +331,30 @@ function CB.Owned()
     return out
 end
 
+-- where an item is: { here = in the current character's bags, other = everywhere else,
+--   rows = { {key, name, class, bags, bank, bankSeen, current}, ... } } (selected characters only)
+function CB.OwnedDetail(id)
+    local db, me = CraftBenchDB, CharKey()
+    local out = { here = 0, other = 0, rows = {} }
+    for key, c in pairs(db.chars) do
+        if db.selChars[key] ~= false then
+            local bags = c.bags and c.bags[id] or 0
+            local bank = c.bank and c.bank[id] or 0
+            if key == me then out.here = out.here + bags; out.other = out.other + bank
+            else out.other = out.other + bags + bank end
+            if bags + bank > 0 then
+                out.rows[#out.rows + 1] = { key = key, name = c.name or key, class = c.class, bags = bags, bank = bank,
+                    bankSeen = c.bankAt, current = key == me }
+            end
+        end
+    end
+    table.sort(out.rows, function(a, b)
+        if a.current ~= b.current then return a.current end
+        return (a.bags + a.bank) > (b.bags + b.bank)
+    end)
+    return out
+end
+
 function CB.KnownBy(recipeId)
     local who = {}
     for key, c in pairs(CraftBenchDB.chars) do

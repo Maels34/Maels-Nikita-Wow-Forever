@@ -34,6 +34,7 @@ local T = FR and {
     NO_ATR = "Auctionator absent : prix marchands et manuels uniquement.",
     TIP_LINES = { { "Clic gauche", "Ouvrir / fermer" }, { "Glisser", "Déplacer le bouton" }, { "/etabli bouton", "Masquer ce bouton" } },
     PROF_TIP = "Ouvrir l'établi avec cette recette",
+    STOCK_TIP = "Stock", BAGS = "Sacs", BANK = "Banque", YOU = "toi", USED = "Utilisé pour cette liste : %d", STOCK_FMT = "sacs (ailleurs)", NONE_OWNED = "Aucun exemplaire",
     SKILL = "%s %d",
 } or {
     TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices",
@@ -62,6 +63,7 @@ local T = FR and {
     NO_ATR = "Auctionator missing: vendor and manual prices only.",
     TIP_LINES = { { "Left click", "Open / close" }, { "Drag", "Move the button" }, { "/craftbench button", "Hide this button" } },
     PROF_TIP = "Open the craft bench with this recipe",
+    STOCK_TIP = "Stock", BAGS = "Bags", BANK = "Bank", YOU = "you", USED = "Used for this list: %d", STOCK_FMT = "bags (elsewhere)", NONE_OWNED = "None owned",
     SKILL = "%s %d",
 }
 
@@ -92,6 +94,47 @@ local function Btn(parent, label, w, h)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(w or 80, h or 22)
     b:SetText(label)
+    return b
+end
+
+-- "36 (30)": in this character's bags, then (bank + other characters)
+local function StockText(id)
+    local d = CB.OwnedDetail(id)
+    if d.here + d.other == 0 then return "|cff7f7f7f0|r" end
+    local t = d.here > 0 and ("|cff5fe04a" .. d.here .. "|r") or "|cff7f7f7f0|r"
+    if d.other > 0 then t = t .. " |cffb0a080(" .. d.other .. ")|r" end
+    return t
+end
+
+local CLASS_HEX = function(cls)
+    local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    return c and c.colorStr and ("|c" .. c.colorStr) or "|cffffffff"
+end
+
+local function StockTip(owner, id, used)
+    local d = CB.OwnedDetail(id)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(T.STOCK_TIP .. " : " .. CB.ColorName(id))
+    if #d.rows == 0 then GameTooltip:AddLine(T.NONE_OWNED, 0.6, 0.6, 0.6) end
+    for _, r in ipairs(d.rows) do
+        local who = CLASS_HEX(r.class) .. r.name .. "|r" .. (r.current and (" |cff9d9d9d(" .. T.YOU .. ")|r") or "")
+        local parts = {}
+        if r.bags > 0 then parts[#parts + 1] = T.BAGS .. " " .. r.bags end
+        if r.bank > 0 then parts[#parts + 1] = T.BANK .. " " .. r.bank end
+        GameTooltip:AddDoubleLine(who, table.concat(parts, "  ·  "), 1, 1, 1, 1, 1, 1)
+    end
+    if used and used > 0 then GameTooltip:AddLine(" "); GameTooltip:AddLine(T.USED:format(used), 0.37, 0.88, 0.29) end
+    GameTooltip:AddLine(T.STOCK_FMT, 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+end
+
+local function StockButton(parent, w)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, 30)
+    b.text = Text(parent, "GameFontHighlight", "RIGHT")
+    b.text:SetAllPoints(b)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
 end
 
@@ -451,14 +494,14 @@ local function MakeShopRow(parent)
     r.icon:SetPoint("LEFT", 4, 0)
     r.name = Text(r, "GameFontHighlight")
     r.name:SetPoint("TOPLEFT", 36, -3)
-    r.name:SetWidth(150)
+    r.name:SetWidth(140)
     r.en = Text(r, "GameFontDisableSmall")
     r.en:SetPoint("BOTTOMLEFT", 36, 3)
-    r.en:SetWidth(150)
+    r.en:SetWidth(140)
     r.need = Text(r, "GameFontHighlight", "RIGHT")
-    r.need:SetPoint("LEFT", 188, 0); r.need:SetWidth(36)
-    r.stock = Text(r, "GameFontHighlight", "RIGHT")
-    r.stock:SetPoint("LEFT", 226, 0); r.stock:SetWidth(36)
+    r.need:SetPoint("LEFT", 176, 0); r.need:SetWidth(34)
+    r.stock = StockButton(r, 54)
+    r.stock:SetPoint("LEFT", 212, 0)
     r.get = CreateFrame("Button", nil, r)
     r.get:SetSize(72, 30)
     r.get:SetPoint("LEFT", 266, 0)
@@ -510,7 +553,7 @@ local function BuildBench(p)
     cb:SetScript("OnClick", function(self) db.useInv = self:GetChecked() and true or false; CB.Changed() end)
     bench.useInv = cb
 
-    local cols = { { T.COL_ITEM, 36, "LEFT", 150 }, { T.COL_NEED, 188, "RIGHT", 36 }, { T.COL_STOCK, 226, "RIGHT", 36 },
+    local cols = { { T.COL_ITEM, 36, "LEFT", 140 }, { T.COL_NEED, 176, "RIGHT", 34 }, { T.COL_STOCK, 212, "RIGHT", 54 },
         { T.COL_GET, 266, "RIGHT", 72 }, { T.COL_UNIT, 342, "RIGHT", 80 }, { T.COL_COST, 416, "RIGHT", 80 } }
     for _, c in ipairs(cols) do
         local t = Text(right, "GameFontNormalSmall", c[3])
@@ -654,7 +697,9 @@ local function RenderBench()
         local en = CB.EnName(id)
         r.en:SetText(en and en ~= CB.Name(id) and en or "")
         r.need:SetText(a.need)
-        r.stock:SetText(a.stock > 0 and ("|cff5fe04a" .. a.stock .. "|r") or (db.useInv and "0" or "-"))
+        r.stock.text:SetText(StockText(id))
+        local used = db.useInv and a.stock or 0
+        r.stock:SetScript("OnEnter", function(self) StockTip(self, id, used) end)
         local get
         if a.craft > 0 then
             get = "|cff3d9cff" .. a.craft .. " " .. T.CRAFT .. "|r" .. (a.buy > 0 and ("\n" .. a.buy .. " " .. T.BUY) or "")
@@ -864,16 +909,11 @@ local function MakePriceRow(parent)
     r.price.src = Text(r.price, "GameFontDisableSmall", "RIGHT")
     r.price.src:SetPoint("BOTTOMRIGHT", 0, 2)
     r.price:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    r.stock = Text(r, "GameFontHighlight", "RIGHT")
-    r.stock:SetPoint("LEFT", 400, 0); r.stock:SetWidth(60)
+    r.stock = StockButton(r, 70)
+    r.stock:SetPoint("LEFT", 396, 0)
     r.used = Text(r, "GameFontDisableSmall", "RIGHT")
     r.used:SetPoint("LEFT", 470, 0); r.used:SetWidth(110)
     return r
-end
-
-local CLASS_HEX = function(cls)
-    local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
-    return c and c.colorStr and ("|c" .. c.colorStr) or "|cffffffff"
 end
 
 local function BuildInventory(p)
@@ -969,7 +1009,8 @@ local function RenderInventory()
         end
         r.price.src:SetText(s)
         r.price:SetScript("OnClick", function() EditPrice(id) end)
-        r.stock:SetText(own[id] and ("|cff5fe04a" .. own[id] .. "|r") or "")
+        r.stock.text:SetText(own[id] and StockText(id) or "")
+        r.stock:SetScript("OnEnter", function(self) StockTip(self, id) end)
         local users = 0
         for _, u in ipairs(CB.users[id] or {}) do if u.prof == db.prof then users = users + 1 end end
         r.used:SetText(T.USED_IN:format(users))
