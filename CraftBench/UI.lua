@@ -32,11 +32,12 @@ local T = FR and {
     PRICE_POPUP = "Prix unitaire de %s\n(ex. 1po 25pa 10pc — vide = prix automatique)",
     AGE = "scan il y a %d j", AGE0 = "scan du jour", USED_IN = "%d recettes",
     NO_ATR = "Auctionator absent : prix marchands et manuels uniquement.",
-    TIP_LINES = { { "Clic gauche", "Ouvrir / fermer" }, { "Glisser", "Déplacer le bouton" }, { "/etabli bouton", "Masquer ce bouton" } },
+    TIP_LINES = { { "Clic gauche", "Ouvrir / fermer" }, { "Clic droit", "Liste à l'écran" }, { "Glisser", "Déplacer le bouton" }, { "/etabli bouton", "Masquer ce bouton" } },
     PROF_TIP = "Ouvrir l'établi avec cette recette",
     STOCK_TIP = "Stock", BAGS = "Sacs", BANK = "Banque", YOU = "toi", USED = "Utilisé pour cette liste : %d", STOCK_FMT = "sacs (ailleurs)", NONE_OWNED = "Aucun exemplaire",
     SKILL = "%s %d",
-    OFA_BTN = "→ Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Une recette déjà présente prend la quantité du plan.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
+    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Une recette déjà présente prend la quantité du plan.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
+    TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus pour l'ajouter.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
 } or {
     TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices",
@@ -63,11 +64,12 @@ local T = FR and {
     PRICE_POPUP = "Unit price of %s\n(e.g. 1g 25s 10c — empty = automatic price)",
     AGE = "scanned %d d ago", AGE0 = "scanned today", USED_IN = "%d recipes",
     NO_ATR = "Auctionator missing: vendor and manual prices only.",
-    TIP_LINES = { { "Left click", "Open / close" }, { "Drag", "Move the button" }, { "/craftbench button", "Hide this button" } },
+    TIP_LINES = { { "Left click", "Open / close" }, { "Right click", "On-screen list" }, { "Drag", "Move the button" }, { "/craftbench button", "Hide this button" } },
     PROF_TIP = "Open the craft bench with this recipe",
     STOCK_TIP = "Stock", BAGS = "Bags", BANK = "Bank", YOU = "you", USED = "Used for this list: %d", STOCK_FMT = "bags (elsewhere)", NONE_OWNED = "None owned",
     SKILL = "%s %d",
-    OFA_BTN = "→ Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. A recipe already there takes the plan's quantity.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
+    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. A recipe already there takes the plan's quantity.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
+    TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above to add it.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
     SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
 }
 
@@ -1520,20 +1522,25 @@ local function Build()
     end)
     skinBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
     frame.cbSkinBtn = skinBtn
+    local trackBtn = Btn(frame, "", 150, 22)
+    trackBtn:SetPoint("RIGHT", skinBtn, "LEFT", -8, 0)
+    trackBtn:SetScript("OnClick", function() CB.ToggleTracker() end)
+    trackBtn:SetText((db.tracker and db.tracker.shown) and T.TR_HIDE or T.TR_SHOW)
+    frame.cbTrackBtn = trackBtn
     atrNote:ClearAllPoints()
-    atrNote:SetPoint("RIGHT", skinBtn, "LEFT", -10, 0)
+    atrNote:SetPoint("RIGHT", trackBtn, "LEFT", -10, 0)
 
     CB.ApplySkin()
     frame:SetScript("OnShow", function() CB.Changed() end)
 end
 
 function CB.ApplySkin()
-    if not frame then return end
     local dark = IsDark()
     for _, f in ipairs(skinned.panels) do PaintPanel(f) end
     for _, b in ipairs(skinned.buttons) do SkinButton(b) end
     for _, sf in ipairs(skinned.scrolls) do SkinScroll(sf) end
     for _, c in ipairs(skinned.crosses) do SkinCross(c) end
+    if not frame then return end
     frame.cbClose:SetShown(dark)
     if frame.cbBlizzClose then frame.cbBlizzClose:SetShown(not dark) end
     for _, a in ipairs(frame.cbArt) do a:SetShown(not dark) end
@@ -1561,6 +1568,7 @@ end
 function CB.IsShown() return frame and frame:IsShown() end
 
 function CB.Refresh()
+    if CB.RefreshTracker then CB.RefreshTracker() end
     if not (frame and frame:IsShown()) then return end
     CB.ResetMemo()
     local tabs = { T.TAB_BENCH .. " (" .. #db.list .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV }
@@ -1597,6 +1605,256 @@ local function OpenOnRecipe(recipeID)
     SetPage(1)
 end
 
+
+--------------------------------------------------------------------------------
+-- On-screen list: a small movable window that stays up while you play. It shows
+-- the bench list (recipes with - qty + and remove) and the materials with what
+-- you own against what is needed; recipes can be added from its own search.
+--------------------------------------------------------------------------------
+
+local tr -- the window
+local TR_W, TR_MAXH = 310, 440
+
+local function TrackerSearch(text)
+    local out, seen = {}, {}
+    local function take(prof)
+        for _, h in ipairs(CB.Search(text, prof)) do
+            if not seen[h.recipe.id] and #out < 8 then seen[h.recipe.id] = true; out[#out + 1] = h end
+        end
+    end
+    take(db.prof)
+    for prof in pairs(CB.byProf) do if prof ~= db.prof and #out < 8 then take(prof) end end
+    return out
+end
+
+local function TrackerAdd(rec)
+    AddToList(rec.id)
+    tr.search:SetText("")
+    tr.search:ClearFocus()
+    tr.sugg:Hide()
+end
+
+local function TrackerSuggest()
+    local text = tr.search:GetText()
+    if not CB.LoadRecipes() or #CB.Norm(text) < 2 then tr.sugg:Hide(); return end
+    tr.hits = TrackerSearch(text)
+    for i = 1, 8 do
+        local r, h = tr.suggRows[i], tr.hits[i]
+        if h then
+            r.icon:SetItem(h.recipe.out)
+            r.name:SetText(CB.ColorName(h.recipe.out) .. "  |cff9d9d9d" .. (CB.PROF_NAMES[h.recipe.prof] or "") .. " " .. h.recipe.skill .. "|r")
+            r:SetScript("OnClick", function() TrackerAdd(h.recipe) end)
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    tr.sugg:SetHeight(math.max(1, #tr.hits) * 22 + 6)
+    tr.sugg:SetShown(#tr.hits > 0)
+end
+
+local function TrRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(TR_W - 24, 22)
+    r.check = r:CreateTexture(nil, "ARTWORK")
+    r.check:SetSize(14, 14)
+    r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    r.icon = IconButton(r, 18)
+    r.name = Text(r, "GameFontHighlightSmall")
+    r.val = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.val:SetPoint("RIGHT", -2, 0)
+    r.del = CrossButton(r, 18); r.del:SetPoint("RIGHT", 0, 0)
+    r.plus = Btn(r, "+", 18, 18); r.plus:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
+    r.qty = Text(r, "GameFontHighlightSmall", "CENTER"); r.qty:SetWidth(30); r.qty:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
+    r.minus = Btn(r, "-", 18, 18); r.minus:SetPoint("RIGHT", r.qty, "LEFT", -2, 0)
+    r.head = Text(r, "GameFontNormal")
+    r.head:SetPoint("LEFT", 2, 0)
+    r.headR = Text(r, "GameFontDisableSmall", "RIGHT")
+    r.headR:SetPoint("RIGHT", -2, 0)
+    r.line = r:CreateTexture(nil, "ARTWORK")
+    r.line:SetPoint("BOTTOMLEFT"); r.line:SetPoint("BOTTOMRIGHT"); r.line:SetHeight(1)
+    r.line:SetColorTexture(0.75, 0.6, 0.3, 0.5)
+    function r:Kind(kind, depth)
+        local isHead, isRec, isMat = kind == "head", kind == "rec", kind == "mat"
+        self.head:SetShown(isHead); self.headR:SetShown(isHead); self.line:SetShown(isHead)
+        self.icon:SetShown(not isHead); self.name:SetShown(not isHead)
+        self.minus:SetShown(isRec); self.plus:SetShown(isRec); self.qty:SetShown(isRec); self.del:SetShown(isRec)
+        self.val:SetShown(isMat)
+        self.check:Hide()
+        local x = (depth or 0) * 16
+        self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 2 + x, 0)
+        self.name:ClearAllPoints(); self.name:SetPoint("LEFT", 24 + x, 0)
+        self.name:SetWidth(isRec and (150 - x) or (190 - x))
+        self.check:ClearAllPoints(); self.check:SetPoint("RIGHT", self.icon, "LEFT", -1, 0)
+    end
+    return r
+end
+
+function CB.RefreshTracker()
+    if not (tr and tr:IsShown()) then return end
+    if not CB.LoadRecipes() then return end
+    CB.ResetMemo()
+    tr.pool:Reset()
+    local sc = tr.scroll.child
+    local y = 0
+    local function row(kind, depth)
+        local r = tr.pool:Get(sc)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 0, y)
+        r:Kind(kind, depth)
+        y = y - 22
+        return r
+    end
+    tr.empty:SetShown(#db.list == 0)
+    if #db.list > 0 then
+        local h = row("head"); h.head:SetText(T.TR_PLANNED); h.headR:SetText("")
+        for _, e in ipairs(db.list) do
+            local rec = CB.recipes[e.id]
+            if rec then
+                local r = row("rec")
+                r.icon:SetItem(rec.out)
+                r.name:SetText(CB.ColorName(rec.out))
+                r.qty:SetText(e.qty)
+                r.minus:SetScript("OnClick", function() e.qty = math.max(1, e.qty - 1); e.ex = nil; CB.Changed() end)
+                r.plus:SetScript("OnClick", function() e.qty = e.qty + 1; e.ex = nil; CB.Changed() end)
+                r.del:SetScript("OnClick", function()
+                    for i, x in ipairs(db.list) do if x == e then table.remove(db.list, i) break end end
+                    CB.Changed()
+                end)
+            end
+        end
+        y = y - 4
+        h = row("head"); h.head:SetText(T.TR_MATS); h.headR:SetText(T.TR_HAVE)
+        -- materials: direct reagents, with what a crafted one is made of underneath
+        local plan = CB.Plan(db.list, db.useInv)
+        for id, a in pairs(plan.agg) do a.id = id end
+        local function order(list)
+            table.sort(list, function(p, q)
+                if (p.craft > 0) ~= (q.craft > 0) then return p.craft > 0 end
+                return p.id < q.id
+            end)
+            return list
+        end
+        local placed = {}
+        local function add(a, depth)
+            if placed[a.id] then return end
+            placed[a.id] = true
+            local r = row("mat", depth)
+            r.icon:SetItem(a.id)
+            local d = CB.OwnedDetail(a.id)
+            local have = d.here + d.other
+            local name = CB.ColorName(a.id)
+            if a.craft > 0 then name = name .. "  |cff3d9cff" .. T.CRAFT .. " " .. a.craft .. "|r" end
+            r.name:SetText(name)
+            local ok = have >= a.need
+            r.val:SetText((ok and "|cff5fe04a" or (have > 0 and "|cffffd100" or "|cffff5b3a")) .. have .. "|r |cff9d9d9d/|r " .. a.need)
+            r.check:SetShown(ok and depth == 0)
+            if depth >= 2 then return end
+            local kids = {}
+            for _, k in pairs(plan.agg) do
+                if not k.direct and k.parents[a.id] and not placed[k.id] then kids[#kids + 1] = k end
+            end
+            if a.craft > 0 then for _, k in ipairs(order(kids)) do add(k, depth + 1) end end
+        end
+        local tops = {}
+        for _, a in pairs(plan.agg) do if a.direct then tops[#tops + 1] = a end end
+        for _, a in ipairs(order(tops)) do add(a, 0) end
+    end
+    local contentH = -y
+    sc:SetHeight(math.max(10, contentH))
+    local viewH = math.min(math.max(contentH, 40), TR_MAXH)
+    tr.scroll:SetHeight(viewH)
+    tr:SetHeight(viewH + 66)
+end
+
+local function SaveTrackerPos()
+    local p, _, rp, x, y = tr:GetPoint(1)
+    db.tracker = db.tracker or {}
+    db.tracker.point = { p, rp, x, y }
+end
+
+local function BuildTracker()
+    if tr then return end
+    tr = Panel(UIParent)
+    tr:SetSize(TR_W, 200)
+    tr:SetFrameStrata("MEDIUM")
+    tr:SetClampedToScreen(true)
+    tr:SetMovable(true)
+    tr:EnableMouse(true)
+    tr:RegisterForDrag("LeftButton")
+    tr:SetScript("OnDragStart", tr.StartMoving)
+    tr:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SaveTrackerPos() end)
+    local pt = db.tracker and db.tracker.point
+    if pt then tr:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4]) else tr:SetPoint("RIGHT", UIParent, "RIGHT", -80, 60) end
+
+    tr.title = CreateFrame("Button", nil, tr)
+    tr.title:SetPoint("TOPLEFT", 10, -6)
+    tr.title:SetSize(TR_W - 50, 20)
+    tr.title.text = Text(tr.title, "GameFontNormal")
+    tr.title.text:SetPoint("LEFT")
+    tr.title.text:SetText("|TInterface\\Icons\\Trade_Tailoring:14:14:0:0:64:64:5:59:5:59|t " .. L.TITLE)
+    tr.title:RegisterForDrag("LeftButton")
+    tr.title:SetScript("OnDragStart", function() tr:StartMoving() end)
+    tr.title:SetScript("OnDragStop", function() tr:StopMovingOrSizing(); SaveTrackerPos() end)
+    tr.title:SetScript("OnClick", function() if not (frame and frame:IsShown()) then CraftBench_Toggle() end end)
+    tr.title:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.TR_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    tr.title:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    tr.close = CrossButton(tr, 20)
+    tr.close:SetPoint("TOPRIGHT", -6, -6)
+    tr.close:SetScript("OnClick", function() CB.ToggleTracker(false) end)
+
+    tr.search = CreateFrame("EditBox", nil, tr, "SearchBoxTemplate")
+    tr.search:SetSize(TR_W - 26, 20)
+    tr.search:SetPoint("TOPLEFT", 14, -30)
+    tr.search:SetAutoFocus(false)
+    if tr.search.Instructions then tr.search.Instructions:SetText(T.TR_ADD) end
+    tr.search:HookScript("OnTextChanged", function(_, user) if user then TrackerSuggest() end end)
+    tr.search:SetScript("OnEnterPressed", function(self)
+        if tr.hits and tr.hits[1] and tr.sugg:IsShown() then TrackerAdd(tr.hits[1].recipe) else self:ClearFocus() end
+    end)
+    tr.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); tr.sugg:Hide() end)
+    tr.search:HookScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if tr.sugg:IsShown() and not tr.sugg:IsMouseOver() then tr.sugg:Hide() end end) end)
+
+    tr.sugg = Panel(tr)
+    tr.sugg:SetFrameStrata("DIALOG")
+    tr.sugg:SetPoint("TOPLEFT", tr.search, "BOTTOMLEFT", -6, -2)
+    tr.sugg:SetWidth(TR_W - 14)
+    tr.sugg:Hide()
+    tr.suggRows = {}
+    for i = 1, 8 do
+        local r = CreateFrame("Button", nil, tr.sugg)
+        r:SetSize(TR_W - 26, 22)
+        r:SetPoint("TOPLEFT", 6, -3 - (i - 1) * 22)
+        r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        r.icon = IconButton(r, 18); r.icon:SetPoint("LEFT", 2, 0); r.icon:EnableMouse(false)
+        r.name = Text(r, "GameFontHighlightSmall"); r.name:SetPoint("LEFT", 24, 0); r.name:SetWidth(TR_W - 56)
+        tr.suggRows[i] = r
+    end
+
+    tr.scroll = Scroll(tr, TR_W - 34, 100)
+    tr.scroll:SetPoint("TOPLEFT", 12, -56)
+    tr.scroll.child:SetWidth(TR_W - 34)
+    tr.pool = Pool(TrRow)
+    tr.empty = Text(tr, "GameFontDisableSmall", "CENTER")
+    tr.empty:SetPoint("TOP", 0, -66)
+    tr.empty:SetWidth(TR_W - 30)
+    tr.empty:SetWordWrap(true)
+    tr.empty:SetText(T.TR_EMPTY)
+    tr:Hide()
+end
+
+function CB.ToggleTracker(show)
+    if not CB.LoadRecipes() then return end
+    BuildTracker()
+    if show == nil then show = not tr:IsShown() end
+    db.tracker = db.tracker or {}
+    db.tracker.shown = show and true or false
+    tr:SetShown(show)
+    if frame and frame.cbTrackBtn then frame.cbTrackBtn:SetText(show and T.TR_HIDE or T.TR_SHOW) end
+    if show then CB.RefreshTracker() end
+end
 
 --------------------------------------------------------------------------------
 -- OneForAll bridge: a button on its Skill-up assistant page sends the planned
@@ -1786,7 +2044,7 @@ local function CreateMinimapButton()
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT")
-    mm:SetScript("OnClick", function() CraftBench_Toggle() end)
+    mm:SetScript("OnClick", function(_, btn) if btn == "RightButton" then CB.ToggleTracker() else CraftBench_Toggle() end end)
     mm:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", DragButton) end)
     mm:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
     mm:SetScript("OnEnter", function(self)
@@ -1808,6 +2066,7 @@ SLASH_CRAFTBENCH1 = "/etabli"
 SLASH_CRAFTBENCH2 = "/craftbench"
 SlashCmdList.CRAFTBENCH = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "suivi" or msg == "liste" or msg == "tracker" or msg == "list" then CB.ToggleTracker(); return end
     if msg == "skin" or msg == "apparence" then
         db.skin = db.skin == "dark" and "classic" or "dark"
         if CB.ApplySkin then CB.ApplySkin() end
@@ -1826,4 +2085,5 @@ function CB.OnLogin()
     CreateMinimapButton()
     CB.AttachProfessionButton()
     CB.HookOneForAll()
+    if db.tracker and db.tracker.shown then C_Timer.After(1, function() CB.ToggleTracker(true) end) end
 end
