@@ -110,7 +110,7 @@ local DARK = {
     accentA = { 0.29, 0.78, 0.50 },   -- leaf green
     accentB = { 0.96, 0.76, 0.29 },   -- ore gold
 }
-local skinned = { panels = {}, buttons = {}, tabs = {} }
+local skinned = { panels = {}, buttons = {}, tabs = {}, scrolls = {} }
 local function IsDark() return db and db.skin == "dark" end
 
 local function Flat(parent, color, layer, sub)
@@ -250,6 +250,45 @@ local function IconButton(parent, size)
     return b
 end
 
+-- Dark skin: the game's scroll bar (arrows, track, thumb) is swapped for a thin
+-- flat thumb that only shows when there is something to scroll; the mouse
+-- wheel and dragging the thumb still work.
+local function SkinScroll(sf)
+    local bar = sf.ScrollBar
+    if not bar then return end
+    local dark = IsDark()
+    if not bar.cbThumb then
+        local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+        bar.cbArt = {}
+        for _, r in ipairs({ bar:GetRegions() }) do
+            if r:IsObjectType("Texture") then bar.cbArt[#bar.cbArt + 1] = r end
+        end
+        bar.cbArrows = {}
+        for _, k in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+            if bar[k] then bar.cbArrows[#bar.cbArrows + 1] = bar[k] end
+        end
+        bar.cbTrack = Flat(bar, { 1, 1, 1, 0.05 }, "BACKGROUND", 2)
+        bar.cbTrack:SetPoint("TOP", bar, "TOP")
+        bar.cbTrack:SetPoint("BOTTOM", bar, "BOTTOM")
+        bar.cbTrack:SetWidth(4)
+        bar.cbThumb = bar:CreateTexture(nil, "OVERLAY")
+        bar.cbThumb:SetColorTexture(DARK.dim[1], DARK.dim[2], DARK.dim[3], 0.7)
+        if thumb then
+            bar.cbThumb:SetPoint("TOP", thumb, "TOP", 0, -2)
+            bar.cbThumb:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 2)
+        end
+        bar.cbThumb:SetWidth(4)
+        bar:HookScript("OnEnter", function() if IsDark() then bar.cbThumb:SetColorTexture(DARK.accentA[1], DARK.accentA[2], DARK.accentA[3], 1) end end)
+        bar:HookScript("OnLeave", function() bar.cbThumb:SetColorTexture(DARK.dim[1], DARK.dim[2], DARK.dim[3], 0.7) end)
+        sf:HookScript("OnScrollRangeChanged", function(self) SkinScroll(self) end)
+    end
+    local need = (sf:GetVerticalScrollRange() or 0) > 0.5
+    for _, t in ipairs(bar.cbArt) do t:SetAlpha(dark and 0 or 1) end
+    for _, a in ipairs(bar.cbArrows) do a:SetAlpha(dark and 0 or 1); a:EnableMouse(not dark) end
+    bar.cbTrack:SetShown(dark and need)
+    bar.cbThumb:SetShown(dark and need)
+end
+
 local function Scroll(parent, w, h)
     local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     sf:SetSize(w, h)
@@ -257,6 +296,8 @@ local function Scroll(parent, w, h)
     child:SetSize(w, 10)
     sf:SetScrollChild(child)
     sf.child = child
+    skinned.scrolls[#skinned.scrolls + 1] = sf
+    if db then SkinScroll(sf) end
     return sf
 end
 
@@ -1394,6 +1435,35 @@ local function Build()
         if frame[k] then frame.cbArt[#frame.cbArt + 1] = frame[k] end
     end
 
+    -- dark close button: a plain cross that turns red on hover
+    local close = frame.CloseButton
+    if close then
+        close.cbArt = {}
+        for _, fn in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture" }) do
+            local t = close[fn] and close[fn](close)
+            if t then close.cbArt[#close.cbArt + 1] = t end
+        end
+        for _, r in ipairs({ close:GetRegions() }) do
+            if r:IsObjectType("Texture") then close.cbArt[#close.cbArt + 1] = r end
+        end
+        close.cbX = {}
+        for i, rot in ipairs({ math.pi / 4, -math.pi / 4 }) do
+            local t = close:CreateTexture(nil, "OVERLAY", nil, 7)
+            t:SetColorTexture(1, 1, 1, 1)
+            t:SetSize(14, 2)
+            t:SetPoint("CENTER")
+            t:SetRotation(rot)
+            close.cbX[i] = t
+        end
+        local function PaintX(hover)
+            local c = hover and { 1, 0.36, 0.3 } or DARK.dim
+            for _, t in ipairs(close.cbX) do t:SetVertexColor(c[1], c[2], c[3]) end
+        end
+        close.cbPaint = PaintX
+        close:HookScript("OnEnter", function() PaintX(true) end)
+        close:HookScript("OnLeave", function() PaintX(false) end)
+    end
+
     local skinBtn = Btn(frame, "", 150, 22)
     skinBtn:SetPoint("TOPRIGHT", -16, -35)
     skinBtn:SetScript("OnClick", function()
@@ -1417,6 +1487,13 @@ function CB.ApplySkin()
     local dark = IsDark()
     for _, f in ipairs(skinned.panels) do PaintPanel(f) end
     for _, b in ipairs(skinned.buttons) do SkinButton(b) end
+    for _, sf in ipairs(skinned.scrolls) do SkinScroll(sf) end
+    local close = frame.CloseButton
+    if close and close.cbX then
+        for _, t in ipairs(close.cbArt) do if not tContains(close.cbX, t) then t:SetAlpha(dark and 0 or 1) end end
+        for _, t in ipairs(close.cbX) do t:SetShown(dark) end
+        close.cbPaint(false)
+    end
     for _, a in ipairs(frame.cbArt) do a:SetShown(not dark) end
     frame.cbChrome:SetShown(dark)
     local title = frame.TitleContainer and frame.TitleContainer.TitleText or frame.TitleText
