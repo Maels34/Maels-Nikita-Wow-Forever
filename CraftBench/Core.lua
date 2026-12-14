@@ -57,6 +57,7 @@ local DEFAULTS = {
     list = {},         -- { {id = recipeId, qty = n}, ... }
     cmp = {},          -- { recipeId, ... }
     cmpQty = 1,        -- quantity used by the comparison
+    cmpQtys = {},      -- [recipeId] = own quantity in the comparison (absent = cmpQty)
     modes = {},        -- [itemId] = "buy" | "craft" (absent = cheapest)
     manual = {},       -- [itemId] = copper
     useInv = true,

@@ -36,7 +36,9 @@ local T = FR and {
     PROF_TIP = "Ouvrir l'établi avec cette recette",
     STOCK_TIP = "Stock", BAGS = "Sacs", BANK = "Banque", YOU = "toi", USED = "Utilisé pour cette liste : %d", STOCK_FMT = "sacs (ailleurs)", NONE_OWNED = "Aucun exemplaire",
     SKILL = "%s %d",
-    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Une recette déjà présente prend la quantité du plan.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
+    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Établi de l'artisan", OFA_TIP = "Envoie les recettes de ce plan et leur nombre de fabrications (avec la marge) dans la liste de l'établi. Si la liste n'est pas vide, on te demande s'il faut la vider ou ajouter en plus.", OFA_NOPLAN = "aucun plan OneForAll à envoyer (clique sur Recalculer).", OFA_DONE = "%d recette(s) du plan OneForAll ajoutée(s) à l'établi.", OFA_UNKNOWN = "%d introuvable(s) dans ForeverRecipeBook.",
+    OFA_ASK = "Envoyer %d recette(s) du plan OneForAll dans l'établi.\n\nTa liste de fabrication contient déjà %d recette(s).", OFA_REPLACE = "Vider et remplacer", OFA_ADD = "Ajouter en plus",
+    QTY_SHORT = "Qté", QTY_OWN = "Qté *", QTY_HINT = "(pour toutes ; Qté sous l'icône = cette recette seule)", TO_BENCH_TIP = "Ajoute cette recette à la liste de fabrication (onglet Établi) avec la quantité ×%d. Si elle y est déjà, la quantité s'ajoute.",
     TRACK = "+ Liste", TRACK_L = "Liste", TRACK_TIP = "Afficher / retirer cette recette de la liste à l'écran.", GUILD_ON = "%d en ligne", GUILD_N = "guilde : %d", GUILD_TIP = "Connue dans la guilde (OneForAll)", ONLINE = "en ligne", OFFLINE = "hors ligne",
     TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
@@ -69,7 +71,9 @@ local T = FR and {
     PROF_TIP = "Open the craft bench with this recipe",
     STOCK_TIP = "Stock", BAGS = "Bags", BANK = "Bank", YOU = "you", USED = "Used for this list: %d", STOCK_FMT = "bags (elsewhere)", NONE_OWNED = "None owned",
     SKILL = "%s %d",
-    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. A recipe already there takes the plan's quantity.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
+    OFA_BTN = "|TInterface\\Icons\\Trade_Tailoring:16:16:0:0:64:64:5:59:5:59|t Craft Bench", OFA_TIP = "Sends this plan's recipes and their number of crafts (with the buffer) to the bench list. If the list is not empty, you are asked whether to clear it or add to it.", OFA_NOPLAN = "no OneForAll plan to send (click Recalculate).", OFA_DONE = "%d recipe(s) from the OneForAll plan added to the bench.", OFA_UNKNOWN = "%d not found in ForeverRecipeBook.",
+    OFA_ASK = "Send %d recipe(s) from the OneForAll plan to the bench.\n\nYour craft list already holds %d recipe(s).", OFA_REPLACE = "Clear and replace", OFA_ADD = "Add to it",
+    QTY_SHORT = "Qty", QTY_OWN = "Qty *", QTY_HINT = "(for all; Qty under the icon = that recipe only)", TO_BENCH_TIP = "Adds this recipe to the craft list (Bench tab) with quantity ×%d. If it is already there, the quantity adds up.",
     TRACK = "+ List", TRACK_L = "List", TRACK_TIP = "Show / remove this recipe on the on-screen list.", GUILD_ON = "%d online", GUILD_N = "guild: %d", GUILD_TIP = "Known in the guild (OneForAll)", ONLINE = "online", OFFLINE = "offline",
     TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above, or click \"+ List\" on a bench card.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
     SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
@@ -473,10 +477,11 @@ local search, sugg, profBtn, atrNote
 local pages = {}
 local bench, cmp, inv = {}, {}, {}
 
-local function AddToList(id)
+local function AddToList(id, n)
+    n = n or 1
     for i = #db.list, 1, -1 do if db.list[i].ex then table.remove(db.list, i) end end
-    for _, e in ipairs(db.list) do if e.id == id then e.qty = e.qty + 1; CB.Changed(); return end end
-    table.insert(db.list, { id = id, qty = 1 })
+    for _, e in ipairs(db.list) do if e.id == id then e.qty = e.qty + n; CB.Changed(); return end end
+    table.insert(db.list, { id = id, qty = n })
     CB.Changed()
 end
 local function InCmp(id) for i, x in ipairs(db.cmp) do if x == id then return i end end end
@@ -1122,6 +1127,16 @@ local function MakeCmpBlock(parent)
     b.rm:SetPoint("TOPRIGHT", -10, -10)
     b.add = Btn(b, T.TO_BENCH, 130, 22)
     b.add:SetPoint("TOPRIGHT", -10, -36)
+    b.qty = CreateFrame("EditBox", nil, b, "InputBoxTemplate")
+    -- under the icon (the cost lines take the right side)
+    b.qty:SetSize(34, 18)
+    b.qty:SetPoint("TOPLEFT", 16, -72)
+    b.qty:SetAutoFocus(false)
+    b.qty:SetNumeric(true)
+    b.qty:SetJustifyH("CENTER")
+    b.qtyLbl = Text(b, "GameFontNormalSmall", "CENTER")
+    b.qtyLbl:SetPoint("TOP", b.qty, "TOP", -3, 14)
+    b.qtyLbl:SetWidth(54)
     b.barBg = b:CreateTexture(nil, "ARTWORK")
     b.barBg:SetColorTexture(0, 0, 0, 0.5)
     b.barBg:SetPoint("TOPLEFT", 58, -58)
@@ -1151,15 +1166,16 @@ local function BuildCompare(p)
     cmp.qty:SetNumeric(true)
     cmp.qty:SetJustifyH("CENTER")
     local function setQty(self)
-        db.cmpQty = math.max(1, math.min(9999, tonumber(self:GetText()) or 1))
+        local v = math.max(1, math.min(9999, tonumber(self:GetText()) or 1))
         self:ClearFocus()
-        CB.Changed()
+        -- the global quantity applies to every recipe (own quantities are dropped)
+        if v ~= db.cmpQty or next(db.cmpQtys or {}) then db.cmpQty = v; db.cmpQtys = {}; CB.Changed() end
     end
     cmp.qty:SetScript("OnEnterPressed", setQty)
     cmp.qty:SetScript("OnEditFocusLost", setQty)
     local hint = Text(p, "GameFontDisableSmall")
     hint:SetPoint("LEFT", cmp.qty, "RIGHT", 16, 0)
-    hint:SetText(T.BAR_HINT)
+    hint:SetText(T.QTY_HINT .. "   " .. T.BAR_HINT)
     cmp.scroll = Scroll(p, 930, 486)
     cmp.scroll:SetPoint("TOPLEFT", 6, -36)
     cmp.pool = Pool(MakeCmpBlock)
@@ -1179,10 +1195,11 @@ local function RenderCompare()
     for _, id in ipairs(db.cmp) do
         local rec = CB.recipes[id]
         if rec then
-            local full = CB.Plan({ { id = id, qty = qty } }, false)
-            local withInv = CB.Plan({ { id = id, qty = qty } }, true)
+            local q = (db.cmpQtys and db.cmpQtys[id]) or qty
+            local full = CB.Plan({ { id = id, qty = q } }, false)
+            local withInv = CB.Plan({ { id = id, qty = q } }, true)
             local unitCost, miss = CB.RecipeUnitCost(rec)
-            res[#res + 1] = { rec = rec, unit = unitCost, total = full.total, inv = withInv.total, root = full.roots[1], miss = miss }
+            res[#res + 1] = { rec = rec, qty = q, unit = unitCost, total = full.total, inv = withInv.total, root = full.roots[1], miss = miss }
         end
     end
     local best
@@ -1193,6 +1210,19 @@ local function RenderCompare()
         local b = cmp.pool:Get(child)
         b:SetPoint("TOPLEFT", 0, y)
         local rec = x.rec
+        local qty = x.qty
+        local own_q = db.cmpQtys and db.cmpQtys[rec.id]
+        b.qtyLbl:SetText(own_q and ("|cffffd100" .. T.QTY_OWN .. "|r") or T.QTY_SHORT)
+        if not b.qty:HasFocus() then b.qty:SetText(tostring(qty)) end
+        local function setOwn(self)
+            local v = math.max(1, math.min(9999, tonumber(self:GetText()) or 1))
+            self:ClearFocus()
+            db.cmpQtys = db.cmpQtys or {}
+            local nv = (v ~= (db.cmpQty or 1)) and v or nil
+            if db.cmpQtys[rec.id] ~= nv then db.cmpQtys[rec.id] = nv; CB.Changed() end
+        end
+        b.qty:SetScript("OnEnterPressed", setOwn)
+        b.qty:SetScript("OnEditFocusLost", setOwn)
         b.icon:SetItem(rec.out)
         b.name:SetText(CB.ColorName(rec.out))
         local en = CB.EnName(rec.out)
@@ -1219,7 +1249,11 @@ local function RenderCompare()
         b.cbHighlight = isBest and "best" or nil
         PaintPanel(b)
         b.rm:SetScript("OnClick", function() ToggleCmp(rec.id) end)
-        b.add:SetScript("OnClick", function() AddToList(rec.id) end)
+        b.add:SetScript("OnClick", function() AddToList(rec.id, qty) end)
+        b.add:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(T.TO_BENCH_TIP:format(qty), 1, 1, 1, true); GameTooltip:Show()
+        end)
+        b.add:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- stacked bar + legend
         for _, s in ipairs(b.segs) do s:Hide() end
         for _, l in ipairs(b.lines) do l:Hide() end
@@ -1964,20 +1998,33 @@ local function PushOneForAll()
         end
     end
     if #order == 0 then Say(T.OFA_NOPLAN) return end
-    -- same recipe already on the bench: its quantity becomes the plan's (clicking twice does not double it)
-    for _, rec in ipairs(order) do
-        local qty, found = crafts[rec.id] * (rec.min or 1), false
-        for _, e in ipairs(db.list) do
-            if e.id == rec.id then e.qty = qty; e.ex = nil; found = true end
+    -- mode "replace": the bench list is emptied first; "add": quantities add up
+    local function apply(mode)
+        if mode == "replace" then wipe(db.list) end
+        for _, rec in ipairs(order) do
+            local qty, found = crafts[rec.id] * (rec.min or 1), false
+            for _, e in ipairs(db.list) do
+                if e.id == rec.id then e.qty = e.qty + qty; e.ex = nil; found = true end
+            end
+            if not found then table.insert(db.list, { id = rec.id, qty = qty }) end
         end
-        if not found then table.insert(db.list, { id = rec.id, qty = qty }) end
+        Say(T.OFA_DONE:format(#order) .. (unknown > 0 and (" " .. T.OFA_UNKNOWN:format(unknown)) or ""))
+        Build()
+        if profID and CB.byProf[profID] then db.prof = profID end
+        SetProf(db.prof)
+        frame:Show()
+        SetPage(1)
     end
-    Say(T.OFA_DONE:format(#order) .. (unknown > 0 and (" " .. T.OFA_UNKNOWN:format(unknown)) or ""))
-    Build()
-    if profID and CB.byProf[profID] then db.prof = profID end
-    SetProf(db.prof)
-    frame:Show()
-    SetPage(1)
+    if #db.list == 0 then apply("add") return end
+    StaticPopupDialogs.CRAFTBENCH_OFA = StaticPopupDialogs.CRAFTBENCH_OFA or {
+        button1 = T.OFA_REPLACE, button3 = T.OFA_ADD, button2 = CANCEL,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    local d = StaticPopupDialogs.CRAFTBENCH_OFA
+    d.text = T.OFA_ASK:format(#order, #db.list)
+    d.OnAccept = function() apply("replace") end
+    d.OnAlt = function() apply("add") end
+    StaticPopup_Show("CRAFTBENCH_OFA")
 end
 
 local function AddOneForAllButton(page, UIt)
