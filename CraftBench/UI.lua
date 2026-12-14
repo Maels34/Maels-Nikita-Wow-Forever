@@ -519,9 +519,11 @@ local function MakeShopRow(parent)
     m:SetPoint("TOPLEFT")
     m:SetSize(500, 34)
     r.m = m
-    r.tree = m:CreateTexture(nil, "ARTWORK")
-    r.tree:SetColorTexture(0.75, 0.6, 0.3, 0.6)
-    r.tree:SetSize(10, 1)
+    -- connector to the parent material: vertical from its icon, then across to ours
+    r.vline = r:CreateTexture(nil, "ARTWORK")
+    r.vline:SetColorTexture(0.85, 0.68, 0.3, 0.9)
+    r.hline = r:CreateTexture(nil, "ARTWORK")
+    r.hline:SetColorTexture(0.85, 0.68, 0.3, 0.9)
     r.icon = IconButton(m, 26)
     r.name = Text(m, "GameFontHighlight")
     r.en = Text(m, "GameFontDisableSmall")
@@ -551,12 +553,23 @@ local function MakeShopRow(parent)
     r.vs:SetPoint("TOPLEFT", 36, -33)
     r.vs:SetWidth(460)
     function r:Indent(depth)
-        local x = depth * 16
+        local x = depth * 28
         self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 4 + x, 0)
         self.icon:SetSize(depth > 0 and 20 or 26, depth > 0 and 20 or 26)
         self.name:ClearAllPoints(); self.name:SetPoint("TOPLEFT", 36 + x, -3); self.name:SetWidth(140 - x)
         self.en:ClearAllPoints(); self.en:SetPoint("BOTTOMLEFT", 36 + x, 3); self.en:SetWidth(140 - x)
-        self.tree:ClearAllPoints(); self.tree:SetPoint("LEFT", x - 8, 0); self.tree:SetShown(depth > 0)
+        self.vline:Hide(); self.hline:Hide()
+    end
+    -- parentX: center of the parent's icon; up: pixels from our mid-line up to where the line starts
+    function r:Link(depth, parentX, up)
+        local iconLeft = 4 + depth * 28
+        self.vline:ClearAllPoints()
+        self.vline:SetPoint("TOPLEFT", self, "TOPLEFT", parentX - 1, up - 17)
+        self.vline:SetSize(2, up)
+        self.hline:ClearAllPoints()
+        self.hline:SetPoint("TOPLEFT", self, "TOPLEFT", parentX - 1, -16)
+        self.hline:SetSize(iconLeft - parentX - 1, 2)
+        self.vline:Show(); self.hline:Show()
     end
     return r
 end
@@ -749,6 +762,7 @@ local function RenderBench()
 
     local sc = bench.shopScroll.child
     local sy, missing, band = 0, 0, 0
+    local anchor = {} -- [depth] = y (in the list) where the connector of the next row at that depth starts
     bench.shopEmpty:SetShown(#db.list == 0)
     for _, row in ipairs(rows) do
         local a, id = row.a, row.a.id
@@ -757,6 +771,15 @@ local function RenderBench()
         r:SetPoint("TOPLEFT", 0, sy)
         r.bg:SetColorTexture(1, 0.85, 0.5, band % 2 == 0 and 0.05 or 0)
         r:Indent(row.depth)
+        if row.depth > 0 and anchor[row.depth] then
+            local parentX = 4 + (row.depth - 1) * 28 + (row.depth == 1 and 13 or 10)
+            r:Link(row.depth, parentX, anchor[row.depth] - (sy - 17))
+        end
+        -- children start under our icon; the next sibling starts at our mid-line
+        local iconHalf = row.depth > 0 and 10 or 13
+        anchor[row.depth + 1] = sy - 17 - iconHalf
+        anchor[row.depth] = sy - 17
+        for d = row.depth + 2, 4 do anchor[d] = nil end
         r.icon:SetItem(id)
         r.name:SetText(CB.ColorName(id))
         local en = CB.EnName(id)
@@ -801,7 +824,7 @@ local function RenderBench()
                 else verdict = T.VS_SAME end
             end
             r.vs:ClearAllPoints()
-            r.vs:SetPoint("TOPLEFT", 36 + row.depth * 16, -33)
+            r.vs:SetPoint("TOPLEFT", 36 + row.depth * 28, -33)
             r.vs:SetText("|cffb0a080" .. T.VS_BUY_L .. "|r " .. Money(buy) .. "   |cffb0a080" .. T.VS_CRAFT_L .. "|r " .. Money(craft, cmiss)
                 .. "  |cff9d9d9d" .. T.PER_UNIT .. "|r    " .. verdict .. (mode ~= "auto" and ("   |cff9d9d9d[" .. T.MODE[mode] .. "]|r") or ""))
             r.vs:Show()
