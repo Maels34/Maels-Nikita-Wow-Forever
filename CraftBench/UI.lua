@@ -633,6 +633,75 @@ function CB.AttachProfessionButton()
             end
         end
     end
+    CB.AttachRecipeButtons()
+end
+
+-- "+ Bench" and "+ List" on the profession window, for the selected recipe:
+-- they add it to the bench list (as many crafts as the window's quantity box
+-- says), "+ List" also pins it to the on-screen list
+local function WindowCrafts()
+    local pf = rawget(_G, "ProfessionsFrame")
+    local box = pf and pf.CraftingPage and pf.CraftingPage.CreateMultipleInputBox
+    local ok, v = pcall(function() return box and box.GetValue and box:GetValue() end)
+    return math.max(1, ok and tonumber(v) or 1)
+end
+
+local function AddFromWindow(track)
+    if not CB.LoadRecipes() then return end
+    local rec = CB.recipes[SelectedRecipe() or 0]
+    if not rec then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.PW_NONE) return end
+    local qty = WindowCrafts() * rec.min
+    AddToList(rec.id, qty)
+    if track then
+        for _, e in ipairs(db.list) do if e.id == rec.id then e.track = true end end
+        CB.ToggleTracker(true)
+    end
+    print("|cff4fb5ff" .. L.TITLE .. "|r " .. (track and T.PW_TRACKED or T.PW_ADDED):format(CB.ColorName(rec.out), qty))
+end
+
+function CB.AttachRecipeButtons()
+    if InCombatLockdown() then return end
+    local pf = rawget(_G, "ProfessionsFrame")
+    local form = pf and pf.CraftingPage and pf.CraftingPage.SchematicForm
+    if not form or form.craftBenchBtns then return end
+    CB.LoadRecipes()
+    local holder = CreateFrame("Frame", nil, form)
+    holder:SetSize(176, 22)
+    holder:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, -48)
+    holder:SetFrameLevel(form:GetFrameLevel() + 20)
+    form.craftBenchBtns = holder
+    local function Make(text, tip, track)
+        local b = Btn(holder, text, 84, 20)
+        b:SetScript("OnClick", function() AddFromWindow(track) end)
+        b:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine("|cff4fb5ff" .. L.TITLE .. "|r |cffffd100by Maels Nikita|r")
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    local add = Make(T.PW_BENCH, T.PW_BENCH_TIP, false)
+    add:SetPoint("LEFT")
+    local pin = Make(T.PW_TRACK, T.PW_TRACK_TIP, true)
+    pin:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    -- same line as the game's "Track recipe" box when there is one; enabled only
+    -- for a recipe the bench knows (checked a few times a second while shown)
+    local wait = 0
+    holder:SetScript("OnUpdate", function(self, dt)
+        wait = wait - dt
+        if wait > 0 then return end
+        wait = 0.25
+        local cb = form.TrackRecipeCheckbox
+        local top, ftop = cb and cb:IsShown() and cb:GetTop(), form:GetTop()
+        if top and ftop then
+            self:ClearAllPoints()
+            self:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, top - ftop + 2)
+        end
+        local ok = CB.loaded and CB.recipes[SelectedRecipe() or 0] ~= nil
+        add:SetEnabled(ok); pin:SetEnabled(ok)
+    end)
 end
 
 --------------------------------------------------------------------------------
