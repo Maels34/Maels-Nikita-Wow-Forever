@@ -207,15 +207,16 @@ function CB.Resale(id)
     return p, math.floor(p * (1 - CB.AH_CUT))
 end
 -- chat link of an item (or of an enchant's spell, id < 0); built by hand when
--- the client has not cached the item yet
-function CB.Link(id)
+-- the client has not cached the item yet, unless strict (the server drops a
+-- message whose hand-built link does not match: nil then, the caller writes the name)
+function CB.Link(id, strict)
     if not id then return nil end
     if id < 0 then
         local get = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
         return get and get(-id)
     end
     local link = select(2, GetItemInfo(id))
-    if link then return link end
+    if link or strict then return link end
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[CB.Quality(id)]
     return (c and c.hex or "|cffffffff") .. "|Hitem:" .. id .. "::::::::::::|h[" .. CB.Name(id) .. "]|h|r"
 end
@@ -226,6 +227,34 @@ function CB.InsertLink(id)
     local link = CB.Link(id)
     if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
     return true
+end
+
+-- Ctrl+Shift-click: the recipe and what qty of it takes, sent to the chat
+-- channel the chat box is open on, one line per material:
+--   [Green Silk Pack] ×3 - materials:
+--   15 × [Bolt of Silk Cloth]  ...
+function CB.ChatRecipe(rec, qty)
+    local T = ns.UI.T
+    local box = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if not box then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_OPEN) return end
+    local chatType = box:GetAttribute("chatType") or "SAY"
+    local target
+    if chatType == "WHISPER" or chatType == "BN_WHISPER" then target = box:GetAttribute("tellTarget")
+    elseif chatType == "CHANNEL" then target = box:GetAttribute("channelTarget") end
+    if chatType == "BN_WHISPER" then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_BN) return end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local crafts = math.ceil(qty / rec.min)
+    local function name(id) return CB.Link(id, true) or CB.Name(id) end
+    local lines = { name(rec.out) .. " ×" .. qty .. " - " .. T.CHAT_MATS }
+    for _, x in ipairs(rec.re) do lines[#lines + 1] = (x[2] * crafts) .. " × " .. name(x[1]) end
+    for _, msg in ipairs(lines) do pcall(send, msg, chatType, nil, target) end
+    if ChatEdit_DeactivateChat and box:GetText() == "" then ChatEdit_DeactivateChat(box) end
+end
+
+-- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it
+function CB.RecipeClick(rec, qty)
+    if IsShiftKeyDown() and IsControlKeyDown() then CB.ChatRecipe(rec, qty) return true end
+    return CB.InsertLink(rec.out)
 end
 
 function CB.ColorName(id)

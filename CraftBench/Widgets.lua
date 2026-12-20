@@ -233,9 +233,14 @@ local function IconButton(parent, size)
     b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
     b.border:SetAllPoints()
     ItemTip(b)
-    b:SetScript("OnClick", function(self) CB.InsertLink(self.itemID) end) -- shift-click: link in chat
+    -- shift-click: link in chat; on a recipe (chatRecipe = function returning
+    -- rec, qty, set after SetItem) Ctrl+Shift-click sends it with its materials
+    b:SetScript("OnClick", function(self)
+        if self.chatRecipe then CB.RecipeClick(self.chatRecipe()) else CB.InsertLink(self.itemID) end
+    end)
     function b:SetItem(id)
         self.itemID = id
+        self.chatRecipe = nil
         self.tex:SetTexture(CB.Icon(id))
         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[CB.Quality(id)]
         if c then self.border:SetVertexColor(c.r, c.g, c.b) else self.border:SetVertexColor(1, 1, 1) end

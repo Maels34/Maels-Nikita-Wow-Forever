@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.11.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.12.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -39,6 +39,7 @@ Combien coûte une fabrication en matériaux, et que reste-t-il à acheter ? Che
 - Chaque carte de l'établi montre d'un coup d'œil si ce personnage peut la fabriquer : bande de couleur et état (vert : fabricable maintenant et combien, jaune : connue mais matériaux manquants, rouge : non apprise ou niveau trop bas, avec le reroll qui la connaît). Son bouton « Fabriquer » lance autant de fabrications que la liste en demande et que tes sacs le permettent, fenêtre du métier ouverte (le jeu l'exige ; sinon le bouton indique « Ouvre Couture ») ; un enchantement se lance, puis tu cliques sur l'objet.
 - Dans la fenêtre de n'importe quel métier, « + Établi » et « + Liste » ajoutent la recette sélectionnée à l'établi (autant de fabrications que la quantité de la fenêtre) ou à l'établi et à la liste à l'écran.
 - Maj-clic sur un objet (son icône partout, ou son nom dans la liste à l'écran) pour le lier dans le chat.
+- Ctrl + Maj + clic sur une recette (carte de l'établi ou liste à l'écran), boîte de chat ouverte : envoie sur ce canal la recette, sa quantité et les matériaux nécessaires, une ligne par matériau, en liens.
 - Dans la liste à l'écran, un bouton lecture sur chaque recette la fabrique (vert quand c'est possible : fenêtre du métier ouverte, recette connue, matériaux dans les sacs ; survole-le pour voir ce qui manque).
 
 ## GatherMate Forever

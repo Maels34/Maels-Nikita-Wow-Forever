@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.11.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.12.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
@@ -39,6 +39,7 @@ How much does a craft cost in materials, and what do you still have to buy? Sear
 - Each bench card shows at a glance whether this character can craft it: a coloured strip and status (green: craftable now with how many, yellow: known but materials missing, red: not learned or skill too low, with the alt who knows it). Its "Craft" button crafts as many as the list needs and your bags allow, while the profession window is open (the game requires it; otherwise the button reads "Open Tailoring"); an enchant is cast, then you click the item.
 - On the profession window of any profession, "+ Bench" and "+ List" add the selected recipe to the bench (as many crafts as the window's quantity box) or to the bench and the on-screen list.
 - Shift-click an item (its icon anywhere, or its name in the on-screen list) to link it in chat.
+- Ctrl + Shift + click a recipe (bench card or on-screen list) with the chat box open: sends the recipe, its quantity and the materials it takes to that channel, one line per material, as links.
 - In the on-screen list, a play button on each recipe crafts it (green when you can: profession window open, recipe known, materials in your bags; hover it to see what is missing).
 
 ## GatherMate Forever
