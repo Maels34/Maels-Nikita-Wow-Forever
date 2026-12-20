@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.12.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.13.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -27,6 +27,7 @@ Combien coûte une fabrication en matériaux, et que reste-t-il à acheter ? Che
 - Nécessite **My Forever Recipe Book** (recettes de tous les métiers). Les prix viennent d'**Auctionator** (prix de l'hôtel des ventes et des marchands) ; vous pouvez aussi saisir un prix à la main.
 - Les composants intermédiaires (rouleaux d'étoffe…) sont achetés ou fabriqués selon le moins cher (fabrication seulement pour les métiers de vos personnages) ; vous pouvez forcer l'un ou l'autre. La liste de courses affiche leurs matériaux en dessous, avec ce que fait économiser l'achat ou la fabrication.
 - Arbre de fabrication, comparaison de plusieurs fabrications côte à côte (une quantité pour toutes ou une par recette), revente HV et bénéfice après la taxe de 5 %, liste d'achat Auctionator en un clic.
+- Cartes de comparaison : « + Établi », « + Liste » (établi et liste à l'écran) et une croix pour retirer ; « Tout retirer » vide la comparaison.
 - Enregistre les sacs de chaque personnage à la connexion et la banque quand vous l'ouvrez ; signale les recettes que vos personnages connaissent.
 - S'ouvre avec son bouton de minicarte, un raccourci clavier, l'onglet sur la fenêtre de métier (ajoute la recette sélectionnée) ou `/etabli`.
 - Deux apparences : le cadre classique du jeu ou un thème sombre épuré avec un menu latéral pour les pages (bouton en haut à droite, ou `/etabli skin`).
