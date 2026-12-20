@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.8.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.9.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -36,6 +36,7 @@ Combien coûte une fabrication en matériaux, et que reste-t-il à acheter ? Che
 - Survole le nom d'une recette dans l'établi : où l'apprendre (maître, marchand avec zone et coordonnées, butin, quête…) et, pour un patron, son prix à l'HV.
 - La liste de fabrication est commune à tous les métiers ou limitée au métier choisi (bouton au-dessus de la liste) ; la liste de courses et les totaux suivent. Chaque fabrication décompte la recette dans la liste, qui en sort une fois tout fabriqué.
 - Les enchantements sont répertoriés dans Enchantement (ils ne créent pas d'objet : pas de ligne de revente).
+- Chaque carte de l'établi montre d'un coup d'œil si ce personnage peut la fabriquer : bande de couleur et état (vert : fabricable maintenant et combien, jaune : connue mais matériaux manquants, rouge : non apprise ou niveau trop bas, avec le reroll qui la connaît). Son bouton « Fabriquer » lance autant de fabrications que la liste en demande et que tes sacs le permettent (le premier clic ouvre la fenêtre du métier sur la recette si besoin ; un enchantement ouvre la recette pour que tu choisisses l'objet).
 
 ## GatherMate Forever
 

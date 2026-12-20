@@ -395,6 +395,62 @@ function CB.KnownBy(recipeId)
     return who
 end
 
+--------------------------------------------------------------------------------
+-- Crafting from the bench (the current character)
+--------------------------------------------------------------------------------
+
+-- known: true / false, or nil when this character's recipes of that profession
+-- were never read (they are read when its profession window opens)
+function CB.KnownHere(rec)
+    local c = CraftBenchDB.chars[CharKey()]
+    if not (c and c.known) then return nil end
+    if c.known[rec.id] then return true end
+    for _, r in ipairs(CB.byProf[rec.prof] or {}) do
+        if c.known[r.id] then return false end
+    end
+    return nil
+end
+
+-- how many crafts the reagents in this character's bags allow right now
+function CB.CraftableNow(rec)
+    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+    local n = math.huge
+    for _, x in ipairs(rec.re) do
+        n = math.min(n, math.floor((count(x[1]) or 0) / x[2]))
+    end
+    return n == math.huge and 0 or n
+end
+
+-- is the profession window open, on this character, with this recipe in it?
+local function RecipeInOpenWindow(id)
+    local TS = C_TradeSkillUI
+    local pf = rawget(_G, "ProfessionsFrame") or rawget(_G, "TradeSkillFrame")
+    if not (TS and TS.GetAllRecipeIDs and pf and pf:IsShown()) then return false end
+    if (TS.IsTradeSkillLinked and TS.IsTradeSkillLinked()) or (TS.IsTradeSkillGuild and TS.IsTradeSkillGuild()) then return false end
+    for _, x in ipairs(TS.GetAllRecipeIDs() or {}) do if x == id then return true end end
+    return false
+end
+
+-- Crafts n times when the profession window shows the recipe; otherwise opens
+-- the window on it (the next click crafts). An enchant needs the item to
+-- enchant: the recipe is only selected, the game's Enchant button does the rest.
+-- returns "craft" | "open" | "enchant" | "combat" | "fail"
+function CB.CraftOrOpen(rec, n)
+    local TS = C_TradeSkillUI
+    if InCombatLockdown() then return "combat" end
+    if not TS then return "fail" end
+    if not rec.spell and TS.CraftRecipe and RecipeInOpenWindow(rec.id) then
+        return pcall(TS.CraftRecipe, rec.id, n) and "craft" or "fail"
+    end
+    local opened = false
+    local util = rawget(_G, "ProfessionsUtil")
+    if util and util.OpenProfessionFrameToRecipe then opened = pcall(util.OpenProfessionFrameToRecipe, rec.id) end
+    if not opened and TS.OpenRecipe then opened = pcall(TS.OpenRecipe, rec.id) end
+    if not opened and TS.OpenTradeSkill then opened = pcall(TS.OpenTradeSkill, rec.prof) end
+    if not opened then return "fail" end
+    return rec.spell and "enchant" or "open"
+end
+
 function CB.Skill(prof)
     local c = CraftBenchDB.chars[CharKey()]
     local s = c and c.skills and c.skills[prof]

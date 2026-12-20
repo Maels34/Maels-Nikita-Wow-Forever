@@ -89,11 +89,15 @@ local function MakeCraftRow(parent)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(1, 0.85, 0.5, 0.06)
+    -- left strip: can this character craft it now (green), known but short of
+    -- materials (yellow), not known (red), not checked yet (grey)
+    r.strip = r:CreateTexture(nil, "ARTWORK")
+    r.strip:SetPoint("TOPLEFT"); r.strip:SetPoint("BOTTOMLEFT"); r.strip:SetWidth(3)
     r.icon = IconButton(r, 38)
     r.icon:SetPoint("TOPLEFT", 4, -4)
     r.name = Text(r, "GameFontNormal")
     r.name:SetPoint("TOPLEFT", 48, -5)
-    r.name:SetWidth(320)
+    r.name:SetWidth(190)
     -- hover zone over the name and the line below it: where to learn the recipe
     r.srcHover = CreateFrame("Button", nil, r)
     r.srcHover:SetPoint("TOPLEFT", 46, -3)
@@ -112,10 +116,19 @@ local function MakeCraftRow(parent)
     r.del:SetPoint("TOPRIGHT", 0, 0)
     r.cost = Text(r, "GameFontHighlight")
     r.cost:SetPoint("TOPLEFT", 48, -79)
-    r.cost:SetWidth(350)
+    r.cost:SetWidth(230)
     r.total = Text(r, "GameFontHighlightSmall")
     r.total:SetPoint("TOPLEFT", 48, -97)
-    r.total:SetWidth(350)
+    r.total:SetWidth(230)
+    r.make = Btn(r, T.MAKE, 116, 22)
+    r.make:SetPoint("TOPRIGHT", -8, -76)
+    r.make:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MAKE_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    r.make:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    r.status = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.status:SetPoint("TOPRIGHT", -30, -7) -- on the name line, left of the remove cross
+    r.status:SetWidth(170)
     r.resale = Text(r, "GameFontHighlightSmall")
     r.resale:SetPoint("TOPLEFT", 48, -113)
     r.resale:SetWidth(350)
@@ -441,6 +454,26 @@ local function RenderBench()
             else
                 r.guild:Hide()
             end
+            -- can this character craft it? strip, status and the Craft button
+            local known, can = CB.KnownHere(rec), CB.CraftableNow(rec)
+            local n = math.max(1, math.min(can, math.ceil(e.qty / rec.min)))
+            local col, status
+            if known == nil then col, status = { 0.5, 0.5, 0.5 }, T.ST_UNCHECKED:format(CB.PROF_NAMES[rec.prof] or "")
+            elseif not known then col, status = { 1, 0.36, 0.23 }, #who > 0 and T.ST_ALT:format(who[1]) or T.ST_NOT
+            elseif s and s < rec.skill then col, status = { 1, 0.36, 0.23 }, T.ST_SKILL:format(rec.skill)
+            elseif can == 0 then col, status = { 1, 0.82, 0 }, T.ST_NOMATS
+            else col, status = { 0.37, 0.88, 0.29 }, T.ST_CAN:format(can) end
+            r.strip:SetColorTexture(col[1], col[2], col[3], 0.9)
+            r.status:SetText(status)
+            r.status:SetTextColor(col[1], col[2], col[3])
+            local ok = known ~= false and not (s and s < rec.skill) and can > 0
+            r.make:SetText(rec.spell and T.MAKE_ENCH or (ok and T.MAKE_N:format(n * rec.min)) or T.MAKE)
+            r.make:SetEnabled(ok)
+            r.make:SetScript("OnClick", function()
+                local res = CB.CraftOrOpen(rec, n)
+                local msg = T["MAKE_" .. res] or T.MAKE_fail
+                print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg:format(CB.ColorName(rec.out), n, CB.PROF_NAMES[rec.prof] or ""))
+            end)
             y = y - 148
             if bench.open[rec.id] and plan.roots[1] then
                 local function Walk(node, depth)

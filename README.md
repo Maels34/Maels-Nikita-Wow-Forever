@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.8.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.9.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
@@ -36,6 +36,7 @@ How much does a craft cost in materials, and what do you still have to buy? Sear
 - Hover a recipe's name on the bench: where it is learned (trainer, vendor with zone and coordinates, drop, quest…) and, for a pattern, its AH price.
 - The crafting list is shared by all professions or shown for the chosen profession only (button above the list); the shopping list and totals follow. Each craft you make counts the recipe down on the list, and it leaves the list once all are made.
 - Enchants are listed under Enchanting (they make no item: no resale line).
+- Each bench card shows at a glance whether this character can craft it: a coloured strip and status (green: craftable now with how many, yellow: known but materials missing, red: not learned or skill too low, with the alt who knows it). Its "Craft" button crafts as many as the list needs and your bags allow (the first click opens the profession window on the recipe if needed; an enchant opens the recipe for you to pick the item).
 
 ## GatherMate Forever
 
