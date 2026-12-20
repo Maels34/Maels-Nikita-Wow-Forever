@@ -646,11 +646,29 @@ local function WindowCrafts()
     return math.max(1, ok and tonumber(v) or 1)
 end
 
-local function AddFromWindow(track)
+-- Where the buttons go: Daylight UI's craft window (right of its Favorite /
+-- Track links), else the game's profession window (bottom right of the recipe,
+-- above the Track box). Returns the frame to sit in, how to place them, and the
+-- selected recipe id; nil when neither window shows a recipe.
+local function RecipeHost()
+    local dui = rawget(_G, "DaylightUI")
+    local craft = dui and type(dui.Craft) == "table" and dui.Craft
+    local win = craft and craft.Window
+    local f = win and win.frame
+    if f and f:IsShown() and craft.Recipe and craft.Recipe.acts and craft.Recipe.acts:IsVisible() then
+        local ok, id = pcall(win.Picked)
+        return craft.Recipe.acts, "dui", ok and id or nil
+    end
+    local pf = rawget(_G, "ProfessionsFrame")
+    local form = pf and pf:IsShown() and pf.CraftingPage and pf.CraftingPage.SchematicForm
+    if form and form:IsVisible() then return form, "game", SelectedRecipe() end
+end
+
+local function AddFromWindow(track, id, crafts)
     if not CB.LoadRecipes() then return end
-    local rec = CB.recipes[SelectedRecipe() or 0]
+    local rec = CB.recipes[id or 0]
     if not rec then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.PW_NONE) return end
-    local qty = WindowCrafts() * rec.min
+    local qty = (crafts or 1) * rec.min
     AddToList(rec.id, qty)
     if track then
         for _, e in ipairs(db.list) do if e.id == rec.id then e.track = true end end
@@ -659,20 +677,20 @@ local function AddFromWindow(track)
     print("|cff4fb5ff" .. L.TITLE .. "|r " .. (track and T.PW_TRACKED or T.PW_ADDED):format(CB.ColorName(rec.out), qty))
 end
 
+local recipeHolder
 function CB.AttachRecipeButtons()
-    if InCombatLockdown() then return end
-    local pf = rawget(_G, "ProfessionsFrame")
-    local form = pf and pf.CraftingPage and pf.CraftingPage.SchematicForm
-    if not form or form.craftBenchBtns then return end
+    if recipeHolder then return end
     CB.LoadRecipes()
-    local holder = CreateFrame("Frame", nil, form)
-    holder:SetSize(176, 22)
-    holder:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, -48)
-    holder:SetFrameLevel(form:GetFrameLevel() + 20)
-    form.craftBenchBtns = holder
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetSize(168, 22)
+    holder:Hide()
+    recipeHolder = holder
     local function Make(text, tip, track)
-        local b = Btn(holder, text, 84, 20)
-        b:SetScript("OnClick", function() AddFromWindow(track) end)
+        local b = Btn(holder, text, 80, 20)
+        b:SetScript("OnClick", function()
+            local _, kind, id = RecipeHost()
+            AddFromWindow(track, id, kind == "game" and WindowCrafts() or 1)
+        end)
         b:HookScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:AddLine("|cff4fb5ff" .. L.TITLE .. "|r |cffffd100by Maels Nikita|r")
@@ -686,21 +704,35 @@ function CB.AttachRecipeButtons()
     add:SetPoint("LEFT")
     local pin = Make(T.PW_TRACK, T.PW_TRACK_TIP, true)
     pin:SetPoint("LEFT", add, "RIGHT", 8, 0)
-    -- same line as the game's "Track recipe" box when there is one; enabled only
-    -- for a recipe the bench knows (checked a few times a second while shown)
-    local wait = 0
-    holder:SetScript("OnUpdate", function(self, dt)
+    -- a watcher (its own frame, never hidden) follows whichever window is open
+    -- a few times a second; the buttons move into it and leave when it closes
+    local watch, wait, lastHost = CreateFrame("Frame"), 0, nil
+    watch:SetScript("OnUpdate", function(_, dt)
         wait = wait - dt
         if wait > 0 then return end
         wait = 0.25
-        local cb = form.TrackRecipeCheckbox
-        local top, ftop = cb and cb:IsShown() and cb:GetTop(), form:GetTop()
-        if top and ftop then
-            self:ClearAllPoints()
-            self:SetPoint("TOPRIGHT", form, "TOPRIGHT", -10, top - ftop + 2)
+        local host, kind, id = RecipeHost()
+        if not host then holder:Hide(); lastHost = nil; return end
+        if host ~= lastHost then
+            lastHost = host
+            holder:SetParent(host)
+            holder:SetFrameLevel(host:GetFrameLevel() + 20)
         end
-        local ok = CB.loaded and CB.recipes[SelectedRecipe() or 0] ~= nil
+        holder:ClearAllPoints()
+        if kind == "dui" then
+            holder:SetPoint("RIGHT", host, "RIGHT", -4, 0)
+        else
+            local cb = host.TrackRecipeCheckbox
+            local y = 10
+            if cb and cb:IsShown() and cb:GetTop() and host:GetBottom() then
+                local top = cb:GetTop() - host:GetBottom()
+                if top < host:GetHeight() / 2 then y = top + 6 end -- the box sits low: go above it
+            end
+            holder:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -10, y)
+        end
+        local ok = CB.loaded and CB.recipes[id or 0] ~= nil
         add:SetEnabled(ok); pin:SetEnabled(ok)
+        holder:Show()
     end)
 end
 

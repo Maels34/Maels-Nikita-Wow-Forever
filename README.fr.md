@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.14.1 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.14.2 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -39,8 +39,8 @@ Planifie tes fabrications : ce qu'elles coûtent en matériaux, ce qu'il te rest
 - Une petite fenêtre déplaçable qui reste affichée pendant que tu joues : les recettes que tu épingles (- / + / retirer, et un bouton lecture qui fabrique), les matériaux possédés face aux besoins, et sa propre recherche pour ajouter des recettes à la volée. Le bouton « - » la réduit à sa barre de titre, qui indique alors le nombre de recettes épinglées et combien sont fabricables maintenant.
 
 **Partout ailleurs**
-- Dans la fenêtre de n'importe quel métier, « + Établi » et « + Liste » ajoutent la recette sélectionnée (autant de fabrications que la quantité de la fenêtre).
-- Maj + clic sur un objet pour le lier dans le chat. Ctrl + Maj + clic sur une recette pour l'envoyer avec sa quantité et ses matériaux sur le canal où ta boîte de chat est ouverte, une ligne par matériau (boîte fermée : aperçu visible par toi seul).
+- Dans la fenêtre de n'importe quel métier (celle du jeu ou celle de Daylight UI), « + Établi » et « + Liste » ajoutent la recette sélectionnée (autant de fabrications que la quantité de la fenêtre).
+- Maj + clic sur un objet pour le lier dans le chat (sur une recette, c'est le lien de la recette, comme [Couture : Sac vert en soie]). Ctrl + Maj + clic sur une recette pour l'envoyer avec sa quantité et ses matériaux sur le canal où ta boîte de chat est ouverte, une ligne par matériau (boîte fermée : aperçu visible par toi seul).
 - Les enchantements sont répertoriés dans Enchantement.
 - Deux apparences : le cadre classique du jeu, ou un thème sombre épuré avec un menu latéral.
 - Avec OneForAll (facultatif, non modifié) : un bouton sur son assistant de progression envoie le plan dans l'établi (remplacer ou ajouter), et chaque carte indique quels membres de la guilde connaissent la recette (vert en ligne, gris hors ligne).

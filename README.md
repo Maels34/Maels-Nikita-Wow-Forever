@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.14.1 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.14.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
@@ -39,8 +39,8 @@ Plan your crafts: what they cost in materials, what you still have to buy once y
 - A small movable window that stays up while you play: the recipes you pin (- / + / remove, and a play button that crafts), the materials you own against what is needed, and its own search to add recipes on the fly. The "-" button folds it to its title bar, which then shows how many recipes are pinned and how many you can craft now.
 
 **Everywhere else**
-- On the profession window of any profession, "+ Bench" and "+ List" add the selected recipe (as many crafts as the window's quantity box).
-- Shift-click an item to link it in chat. Ctrl + Shift + click a recipe to send it with its quantity and materials to the channel your chat box is open on, one line per material (chat box closed: a preview only you see).
+- On the profession window of any profession (the game's or Daylight UI's), "+ Bench" and "+ List" add the selected recipe (as many crafts as the window's quantity box).
+- Shift-click an item to link it in chat (a recipe gives the recipe's link, like [Tailoring: Green Silk Pack]). Ctrl + Shift + click a recipe to send it with its quantity and materials to the channel your chat box is open on, one line per material (chat box closed: a preview only you see).
 - Enchants are listed under Enchanting.
 - Two looks: the classic game frame, or a flat dark skin with a side menu.
 - With OneForAll (optional, not modified): a button on its skill-up assistant sends the plan to the bench (replace or add), and each card shows which guild members know the recipe (green online, grey offline).

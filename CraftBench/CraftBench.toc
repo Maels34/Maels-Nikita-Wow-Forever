@@ -4,7 +4,7 @@
 ## Notes: Craft planner: material cost with your stock deducted, crafting tree, buy or craft, AH profit, comparison, on-screen list, craft from the list.
 ## Notes-frFR: Planificateur d'artisanat : coût des matériaux stock déduit, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison, liste à l'écran, fabrication depuis la liste.
 ## Author: Maels Nikita
-## Version: 1.14.1
+## Version: 1.14.2
 ## Category: Professions
 ## Category-frFR: Métiers
 ## IconTexture: Interface\Icons\Trade_Tailoring

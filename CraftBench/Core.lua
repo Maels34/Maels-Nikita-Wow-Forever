@@ -268,6 +268,15 @@ end
 -- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it
 function CB.RecipeClick(rec, qty)
     if IsShiftKeyDown() and IsControlKeyDown() then CB.ChatRecipe(rec, qty) return true end
+    -- Shift: the recipe's own link ([Tailoring: Green Silk Pack]), like the game's
+    -- and Daylight UI's recipe lists; the made item's link when the game gives none
+    if not IsModifiedClick("CHATLINK") then return false end
+    local get = C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink
+    local ok, link = pcall(get or error, rec.id)
+    if ok and type(link) == "string" and not (issecretvalue and issecretvalue(link)) and link ~= "" then
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+        return true
+    end
     return CB.InsertLink(rec.out)
 end
 
