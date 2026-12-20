@@ -1,8 +1,8 @@
 ## Interface: 120100, 120105, 16001
 ## Title: Craft Bench
 ## Title-frFR: Établi de l'artisan
-## Notes: Material cost of any craft from Auctionator prices, with your bags and bank deducted. Search in English or French, crafting tree, comparison.
-## Notes-frFR: Coût en matériaux de chaque fabrication d'après les prix Auctionator, en déduisant tes sacs et ta banque. Recherche en français ou en anglais, arbre de fabrication, comparaison.
+## Notes: Craft planner: material cost with your stock deducted, crafting tree, buy or craft, AH profit, comparison, on-screen list, craft from the list.
+## Notes-frFR: Planificateur d'artisanat : coût des matériaux stock déduit, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison, liste à l'écran, fabrication depuis la liste.
 ## Author: Maels Nikita
 ## Version: 1.13.2
 ## Category: Professions

@@ -22,26 +22,30 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 ## Établi de l'artisan (Craft Bench)
 
-Combien coûte une fabrication en matériaux, et que reste-t-il à acheter ? Cherchez une recette en français ou en anglais, choisissez une quantité, et obtenez la liste de courses, stock déduit.
+Planifie tes fabrications : ce qu'elles coûtent en matériaux, ce qu'il te reste à acheter une fois ton stock déduit, s'il vaut mieux acheter ou fabriquer les composants intermédiaires, et ce que rapporte la revente. Nécessite **My Forever Recipe Book** (les recettes de tous les métiers). Les prix viennent d'**Auctionator** (facultatif ; tu peux aussi saisir un prix à la main).
 
-- Nécessite **My Forever Recipe Book** (recettes de tous les métiers). Les prix viennent d'**Auctionator** (prix de l'hôtel des ventes et des marchands) ; vous pouvez aussi saisir un prix à la main.
-- Les composants intermédiaires (rouleaux d'étoffe…) sont achetés ou fabriqués selon le moins cher (fabrication seulement pour les métiers de vos personnages) ; vous pouvez forcer l'un ou l'autre. La liste de courses affiche leurs matériaux en dessous, avec ce que fait économiser l'achat ou la fabrication.
-- Arbre de fabrication, comparaison de plusieurs fabrications côte à côte (une quantité pour toutes ou une par recette), revente HV et bénéfice après la taxe de 5 %, liste d'achat Auctionator en un clic.
-- Cartes de comparaison : « + Établi », « + Liste » (établi et liste à l'écran) et une croix pour retirer ; « Tout retirer » vide la comparaison.
-- Enregistre les sacs de chaque personnage à la connexion et la banque quand vous l'ouvrez ; signale les recettes que vos personnages connaissent.
-- S'ouvre avec son bouton de minicarte, un raccourci clavier, l'onglet sur la fenêtre de métier (ajoute la recette sélectionnée) ou `/etabli`.
-- Deux apparences : le cadre classique du jeu ou un thème sombre épuré avec un menu latéral pour les pages (bouton en haut à droite, ou `/etabli skin`).
-- Avec OneForAll : un bouton « Établi de l'artisan » sur son assistant de progression envoie les recettes du plan et leur nombre de fabrications dans l'établi (OneForAll n'est pas modifié).
-- Liste à l'écran : une petite fenêtre déplaçable qui reste affichée en jeu, avec les recettes épinglées (« + Liste » sur une carte de l'établi) (- / + / retirer), les matériaux possédés / requis et sa propre recherche pour ajouter des recettes à la volée (clic droit sur le bouton de minicarte, ou `/etabli suivi`).
-- Avec OneForAll : chaque carte de l'établi indique combien de membres de la guilde connaissent la recette ; survole-la pour savoir qui, en vert en ligne, en gris hors ligne.
-- Survole le nom d'une recette dans l'établi : où l'apprendre (maître, marchand avec zone et coordonnées, butin, quête…) et, pour un patron, son prix à l'HV.
-- La liste de fabrication est commune à tous les métiers ou limitée au métier choisi (bouton au-dessus de la liste) ; la liste de courses et les totaux suivent. Chaque fabrication décompte la recette dans la liste, qui en sort une fois tout fabriqué.
-- Les enchantements sont répertoriés dans Enchantement (ils ne créent pas d'objet : pas de ligne de revente).
-- Chaque carte de l'établi montre d'un coup d'œil si ce personnage peut la fabriquer : bande de couleur et état (vert : fabricable maintenant et combien, jaune : connue mais matériaux manquants, rouge : non apprise ou niveau trop bas, avec le reroll qui la connaît). Son bouton « Fabriquer » lance autant de fabrications que la liste en demande et que tes sacs le permettent, fenêtre du métier ouverte (le jeu l'exige ; sinon le bouton indique « Ouvre Couture ») ; un enchantement se lance, puis tu cliques sur l'objet.
-- Dans la fenêtre de n'importe quel métier, « + Établi » et « + Liste » ajoutent la recette sélectionnée à l'établi (autant de fabrications que la quantité de la fenêtre) ou à l'établi et à la liste à l'écran.
-- Maj-clic sur un objet (son icône partout, ou son nom dans la liste à l'écran) pour le lier dans le chat.
-- Ctrl + Maj + clic sur une recette (carte de l'établi ou liste à l'écran), boîte de chat ouverte : envoie sur ce canal la recette, sa quantité et les matériaux nécessaires, une ligne par matériau, en liens (boîte fermée : aperçu visible par toi seul).
-- Dans la liste à l'écran, un bouton lecture sur chaque recette la fabrique (vert quand c'est possible : fenêtre du métier ouverte, recette connue, matériaux dans les sacs ; survole-le pour voir ce qui manque).
+**L'établi** (`/etabli`, bouton de la minicarte, raccourci clavier, ou l'onglet de la fenêtre de métier)
+- Cherche n'importe quelle recette en français ou en anglais, choisis la quantité, ajoute-la à la liste de fabrication. Une liste commune à tous les métiers, ou seulement celle du métier choisi.
+- Chaque carte : coût à l'unité, ce qu'il reste à acheter stock déduit, total sans stock, revente HV après la taxe de 5 % et bénéfice. Survole le nom pour savoir où apprendre la recette (maîtres de ta faction avec zone, coordonnées et prix, marchands, butins, quêtes…) et le prix d'un patron à l'HV.
+- D'un coup d'œil, une bande de couleur et un état indiquent si ce personnage peut la fabriquer maintenant (vert, avec combien), la connaît mais manque de matériaux (jaune), ou ne la connaît pas ou n'a pas le niveau (rouge, avec le reroll qui la connaît). « Fabriquer ×N » lance la fabrication, fenêtre du métier ouverte.
+- Arbre de fabrication, et liste de courses en arbre : les composants fabriqués (rouleaux d'étoffe…) affichent leurs matériaux dessous, avec acheter ou fabriquer à l'unité et ce que l'option la moins chère fait économiser. La fabrication n'est proposée que pour les métiers de tes personnages, et tu peux forcer l'un ou l'autre. Liste d'achat Auctionator en un clic, « Vider la liste ».
+- Chaque fabrication décompte la recette dans la liste, qui en sort une fois tout fabriqué.
+- Stock réel : les sacs de tous tes personnages, et la banque à chaque ouverture.
+
+**Comparer**
+- Plusieurs fabrications côte à côte, avec une quantité pour toutes ou une par recette. Chaque composant avec besoin, stock, manque et coût, et sa part dans le coût ; la moins chère est signalée. « + Établi », « + Liste », retirer, « Tout retirer ».
+
+**Liste à l'écran** (clic droit sur le bouton de la minicarte, ou `/etabli liste`)
+- Une petite fenêtre déplaçable qui reste affichée pendant que tu joues : les recettes que tu épingles (- / + / retirer, et un bouton lecture qui fabrique), les matériaux possédés face aux besoins, et sa propre recherche pour ajouter des recettes à la volée.
+
+**Partout ailleurs**
+- Dans la fenêtre de n'importe quel métier, « + Établi » et « + Liste » ajoutent la recette sélectionnée (autant de fabrications que la quantité de la fenêtre).
+- Maj + clic sur un objet pour le lier dans le chat. Ctrl + Maj + clic sur une recette pour l'envoyer avec sa quantité et ses matériaux sur le canal où ta boîte de chat est ouverte, une ligne par matériau (boîte fermée : aperçu visible par toi seul).
+- Les enchantements sont répertoriés dans Enchantement.
+- Deux apparences : le cadre classique du jeu, ou un thème sombre épuré avec un menu latéral.
+- Avec OneForAll (facultatif, non modifié) : un bouton sur son assistant de progression envoie le plan dans l'établi (remplacer ou ajouter), et chaque carte indique quels membres de la guilde connaissent la recette (vert en ligne, gris hors ligne).
+
+Commandes : `/etabli` ou `/craftbench`, suivi de `liste` (liste à l'écran), `apparence` (classique / sombre) ou `bouton` (bouton de la minicarte).
 
 ## GatherMate Forever
 

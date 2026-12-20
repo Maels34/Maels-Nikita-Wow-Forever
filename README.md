@@ -22,26 +22,30 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 ## Craft Bench
 
-How much does a craft cost in materials, and what do you still have to buy? Search a recipe in English or French, set a quantity, and get the shopping list with your stock deducted.
+Plan your crafts: what they cost in materials, what you still have to buy once your stock is deducted, whether to buy or craft the intermediate reagents, and what you earn selling the result. Requires **My Forever Recipe Book** (recipes of every profession). Prices come from **Auctionator** (optional; you can also type a price by hand).
 
-- Requires **My Forever Recipe Book** (recipes of every profession). Prices come from **Auctionator** (auction and vendor prices); you can also type a price by hand.
-- Intermediate reagents (bolts of cloth…) are bought or crafted, whichever is cheaper (crafting only for professions your characters have); you can force either. The shopping list shows their materials underneath, with what buying or crafting saves.
-- Crafting tree, side-by-side comparison of several crafts (one quantity for all, or one per recipe), AH resale value and profit after the 5% cut, one-click Auctionator shopping list.
-- Comparison cards: "+ Bench", "+ List" (bench and on-screen list) and a remove cross; "Remove all" empties the comparison.
-- Tracks the bags of each character at login and the bank when you open it; marks recipes your characters know.
-- Opens from its minimap button, a key binding, the tab on the profession window (adds the selected recipe), or `/craftbench`.
-- Two looks: the classic game frame or a flat dark one with a side menu for the pages (button at the top right, or `/craftbench skin`).
-- With OneForAll: a "Craft Bench" button on its skill-up assistant sends the planned recipes and their number of crafts to the bench (OneForAll itself is not modified).
-- On-screen list: a small movable window that stays up while you play, with the recipes you pin ("+ List" on a bench card) (- / + / remove), the materials you own against what is needed, and its own search to add recipes on the fly (right-click the minimap button, or `/craftbench list`).
-- With OneForAll: each bench card shows how many guild members know the recipe; hover it for who, green when online, grey when offline.
-- Hover a recipe's name on the bench: where it is learned (trainer, vendor with zone and coordinates, drop, quest…) and, for a pattern, its AH price.
-- The crafting list is shared by all professions or shown for the chosen profession only (button above the list); the shopping list and totals follow. Each craft you make counts the recipe down on the list, and it leaves the list once all are made.
-- Enchants are listed under Enchanting (they make no item: no resale line).
-- Each bench card shows at a glance whether this character can craft it: a coloured strip and status (green: craftable now with how many, yellow: known but materials missing, red: not learned or skill too low, with the alt who knows it). Its "Craft" button crafts as many as the list needs and your bags allow, while the profession window is open (the game requires it; otherwise the button reads "Open Tailoring"); an enchant is cast, then you click the item.
-- On the profession window of any profession, "+ Bench" and "+ List" add the selected recipe to the bench (as many crafts as the window's quantity box) or to the bench and the on-screen list.
-- Shift-click an item (its icon anywhere, or its name in the on-screen list) to link it in chat.
-- Ctrl + Shift + click a recipe (bench card or on-screen list) with the chat box open: sends the recipe, its quantity and the materials it takes to that channel, one line per material, as links (chat box closed: a preview only you see).
-- In the on-screen list, a play button on each recipe crafts it (green when you can: profession window open, recipe known, materials in your bags; hover it to see what is missing).
+**The bench** (`/craftbench`, minimap button, key binding, or the tab on the profession window)
+- Search any recipe in English or French, set the quantity, add it to the crafting list. One list for all professions, or only the chosen one.
+- Each card: cost per unit, what is left to buy with your stock deducted, total without stock, AH resale after the 5% cut and profit. Hover the name to see where the recipe is learned (trainers of your faction with zone, coordinates and fee, vendors, drops, quests…) and a pattern's AH price.
+- At a glance, a coloured strip and a status tell whether this character can craft it now (green, with how many), knows it but lacks materials (yellow), or does not know it or lacks the skill (red, with the alt who knows it). "Craft ×N" crafts while the profession window is open.
+- Crafting tree, and a shopping list shown as a tree: crafted reagents (bolts of cloth…) show their materials underneath, with buy vs craft per unit and what the cheaper option saves. Crafting is only offered for professions your characters have, and you can force either. One-click Auctionator shopping list, "Clear the list".
+- Each craft you make counts the recipe down; it leaves the list once all are made.
+- Real stock: the bags of every character, and the bank whenever you open it.
+
+**Compare**
+- Several crafts side by side, with one quantity for all or one per recipe. Each reagent with need, stock, missing and cost, and its share of the cost; the cheapest is marked. "+ Bench", "+ List", remove, "Remove all".
+
+**On-screen list** (right-click the minimap button, or `/craftbench list`)
+- A small movable window that stays up while you play: the recipes you pin (- / + / remove, and a play button that crafts), the materials you own against what is needed, and its own search to add recipes on the fly.
+
+**Everywhere else**
+- On the profession window of any profession, "+ Bench" and "+ List" add the selected recipe (as many crafts as the window's quantity box).
+- Shift-click an item to link it in chat. Ctrl + Shift + click a recipe to send it with its quantity and materials to the channel your chat box is open on, one line per material (chat box closed: a preview only you see).
+- Enchants are listed under Enchanting.
+- Two looks: the classic game frame, or a flat dark skin with a side menu.
+- With OneForAll (optional, not modified): a button on its skill-up assistant sends the plan to the bench (replace or add), and each card shows which guild members know the recipe (green online, grey offline).
+
+Commands: `/craftbench` or `/etabli`, followed by `list` (on-screen list), `skin` (classic / dark) or `button` (minimap button).
 
 ## GatherMate Forever
 
