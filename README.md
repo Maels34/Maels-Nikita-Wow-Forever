@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.13.1 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.13.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |

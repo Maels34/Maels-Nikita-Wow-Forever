@@ -252,7 +252,16 @@ function CB.ChatRecipe(rec, qty)
     elseif chatType == "CHANNEL" then target = box:GetAttribute("channelTarget") end
     if chatType == "BN_WHISPER" then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_BN) return end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    for _, msg in ipairs(lines) do pcall(send, msg, chatType, nil, target) end
+    -- sent in the same frame, the lines reach the server out of order: one every
+    -- 0.3 s instead. Say, yell and channels only accept a message sent straight
+    -- from the click (hardware event): there they all go at once.
+    if chatType == "SAY" or chatType == "YELL" or chatType == "CHANNEL" then
+        for _, msg in ipairs(lines) do pcall(send, msg, chatType, nil, target) end
+    else
+        for i, msg in ipairs(lines) do
+            C_Timer.After((i - 1) * 0.3, function() pcall(send, msg, chatType, nil, target) end)
+        end
+    end
     if ChatEdit_DeactivateChat and box:GetText() == "" then ChatEdit_DeactivateChat(box) end
 end
 
