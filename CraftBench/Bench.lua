@@ -97,7 +97,7 @@ local function MakeCraftRow(parent)
     r.icon:SetPoint("TOPLEFT", 4, -4)
     r.name = Text(r, "GameFontNormal")
     r.name:SetPoint("TOPLEFT", 48, -5)
-    r.name:SetWidth(190)
+    r.name:SetWidth(200)
     -- hover zone over the name and the line below it: where to learn the recipe
     r.srcHover = CreateFrame("Button", nil, r)
     r.srcHover:SetPoint("TOPLEFT", 46, -3)
@@ -129,7 +129,7 @@ local function MakeCraftRow(parent)
     r.make:HookScript("OnLeave", function() GameTooltip:Hide() end)
     r.status = Text(r, "GameFontHighlightSmall", "RIGHT")
     r.status:SetPoint("TOPRIGHT", -30, -7) -- on the name line, left of the remove cross
-    r.status:SetWidth(170)
+    r.status:SetWidth(140)
     r.resale = Text(r, "GameFontHighlightSmall")
     r.resale:SetPoint("TOPLEFT", 48, -113)
     r.resale:SetWidth(350)
@@ -167,7 +167,8 @@ local function MakeNodeRow(parent)
     r.icon = IconButton(r, 16)
     r.text = Text(r, "GameFontHighlightSmall")
     r.cost = Text(r, "GameFontHighlightSmall", "RIGHT")
-    r.cost:SetPoint("RIGHT", -28, 0)
+    r.cost:SetPoint("TOPRIGHT", -28, -4)
+    r.cost:SetWidth(84)
     r.line = r:CreateTexture(nil, "BACKGROUND")
     r.line:SetColorTexture(0.75, 0.6, 0.3, 0.5)
     r.line:SetWidth(1)
@@ -367,9 +368,12 @@ local function NodeLine(r, node, depth, y, parent)
     r.line:ClearAllPoints()
     r.line:SetPoint("TOPLEFT", x - 9, 10)
     r.line:SetHeight(20)
+    -- the text stops before the cost column and wraps to a second line when the
+    -- name and its tags do not fit (the row grows); returns the row's height
     r.text:ClearAllPoints()
-    r.text:SetPoint("LEFT", x + 20, 0)
-    r.text:SetWidth(330 - x)
+    r.text:SetPoint("TOPLEFT", x + 20, -4)
+    r.text:SetWidth(404 - 28 - 84 - 6 - (x + 20))
+    r.text:SetWordWrap(true)
     local tag
     if node.how == "craft" then tag = NODE_TAG.craft:format(T.CRAFT, node.crafts)
     elseif node.how == "stock" then tag = NODE_TAG.stock:format(T.STOCK)
@@ -378,6 +382,12 @@ local function NodeLine(r, node, depth, y, parent)
     if node.stock and node.how ~= "stock" then tag = tag .. "  " .. NODE_TAG.stock:format(node.stock .. " " .. T.STOCK) end
     r.text:SetText("|cffffd100" .. node.qty .. "×|r " .. CB.ColorName(node.id) .. "  " .. tag)
     r.cost:SetText(node.how == "stock" and "" or Money(node.missing and node.cost == 0 and nil or node.cost, node.missing and node.cost > 0))
+    local h = math.max(20, math.ceil(r.text:GetStringHeight()) + 8)
+    r:SetHeight(h)
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("TOPLEFT", x, -2)
+    r.line:SetHeight(h)
+    return h
 end
 
 local function RenderBench()
@@ -484,8 +494,7 @@ local function RenderBench()
                 local function Walk(node, depth)
                     for _, k in ipairs(node.kids or {}) do
                         local nr = bench.nodePool:Get(child)
-                        NodeLine(nr, k, depth, y, child)
-                        y = y - 20
+                        y = y - NodeLine(nr, k, depth, y, child)
                         Walk(k, depth + 1)
                     end
                 end
