@@ -6,7 +6,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 
 | Addon | Version | Ce qu'il fait |
 |---|---|---|
-| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.13.2 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
+| [Établi de l'artisan (Craft Bench)](#établi-de-lartisan-craft-bench) | 1.14.0 | Planificateur d'artisanat : coût des matériaux, arbre de fabrication, acheter ou fabriquer, bénéfice HV, comparaison |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
@@ -36,7 +36,7 @@ Planifie tes fabrications : ce qu'elles coûtent en matériaux, ce qu'il te rest
 - Plusieurs fabrications côte à côte, avec une quantité pour toutes ou une par recette. Chaque composant avec besoin, stock, manque et coût, et sa part dans le coût ; la moins chère est signalée. « + Établi », « + Liste », retirer, « Tout retirer ».
 
 **Liste à l'écran** (clic droit sur le bouton de la minicarte, ou `/etabli liste`)
-- Une petite fenêtre déplaçable qui reste affichée pendant que tu joues : les recettes que tu épingles (- / + / retirer, et un bouton lecture qui fabrique), les matériaux possédés face aux besoins, et sa propre recherche pour ajouter des recettes à la volée.
+- Une petite fenêtre déplaçable qui reste affichée pendant que tu joues : les recettes que tu épingles (- / + / retirer, et un bouton lecture qui fabrique), les matériaux possédés face aux besoins, et sa propre recherche pour ajouter des recettes à la volée. Le bouton « - » la réduit à sa barre de titre, qui indique alors le nombre de recettes épinglées et combien sont fabricables maintenant.
 
 **Partout ailleurs**
 - Dans la fenêtre de n'importe quel métier, « + Établi » et « + Liste » ajoutent la recette sélectionnée (autant de fabrications que la quantité de la fenêtre).

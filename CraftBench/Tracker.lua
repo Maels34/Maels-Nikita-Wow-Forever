@@ -117,6 +117,26 @@ function CB.RefreshTracker()
     if not (tr and tr:IsShown()) then return end
     if not CB.LoadRecipes() then return end
     CB.ResetMemo()
+    -- folded: the title bar only, with how many recipes and how many can be
+    -- crafted right now
+    local folded = db.tracker and db.tracker.folded
+    tr.fold:SetText(folded and "+" or "-")
+    tr.search:SetShown(not folded); tr.scroll:SetShown(not folded)
+    if folded then
+        local n, ready = 0, 0
+        for _, e in ipairs(db.list) do
+            local rec = e.track and CB.recipes[e.id]
+            if rec then
+                n = n + 1
+                if CB.CraftableNow(rec) > 0 and CB.KnownHere(rec) ~= false then ready = ready + 1 end
+            end
+        end
+        tr.sum:SetText(T.TR_SUM:format(n) .. (ready > 0 and ("  |cff5fe04a" .. T.TR_READY:format(ready) .. "|r") or ""))
+        tr.sum:Show(); tr.empty:Hide(); tr.sugg:Hide()
+        tr:SetHeight(32)
+        return
+    end
+    tr.sum:Hide()
     tr.pool:Reset()
     local sc = tr.scroll.child
     local y = 0
@@ -243,7 +263,7 @@ local function BuildTracker()
 
     tr.title = CreateFrame("Button", nil, tr)
     tr.title:SetPoint("TOPLEFT", 10, -6)
-    tr.title:SetSize(TR_W - 50, 20)
+    tr.title:SetSize(TR_W - 80, 20)
     tr.title.text = Text(tr.title, "GameFontNormal")
     tr.title.text:SetPoint("LEFT")
     tr.title.text:SetText("|TInterface\\Icons\\Trade_Tailoring:14:14:0:0:64:64:5:59:5:59|t " .. L.TITLE)
@@ -258,6 +278,22 @@ local function BuildTracker()
     tr.close = CrossButton(tr, 20)
     tr.close:SetPoint("TOPRIGHT", -6, -6)
     tr.close:SetScript("OnClick", function() CB.ToggleTracker(false) end)
+    -- fold / unfold to the title bar
+    tr.fold = Btn(tr, "-", 20, 18)
+    tr.fold:SetPoint("RIGHT", tr.close, "LEFT", -4, 0)
+    tr.fold:SetScript("OnClick", function()
+        db.tracker = db.tracker or {}
+        db.tracker.folded = not db.tracker.folded or nil
+        CB.RefreshTracker()
+    end)
+    tr.fold:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(db.tracker and db.tracker.folded and T.TR_UNFOLD or T.TR_FOLD); GameTooltip:Show()
+    end)
+    tr.fold:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    tr.sum = Text(tr, "GameFontHighlightSmall", "RIGHT")
+    tr.sum:SetPoint("RIGHT", tr.fold, "LEFT", -8, 0)
+    tr.sum:SetTextColor(0.6, 0.61, 0.66)
+    tr.sum:Hide()
 
     tr.search = CreateFrame("EditBox", nil, tr, "SearchBoxTemplate")
     tr.search:SetSize(TR_W - 26, 20)
