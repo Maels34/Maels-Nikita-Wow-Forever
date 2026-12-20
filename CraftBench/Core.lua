@@ -236,17 +236,22 @@ end
 function CB.ChatRecipe(rec, qty)
     local T = ns.UI.T
     local box = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
-    if not box then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_OPEN) return end
+    local function name(id) return CB.Link(id, true) or CB.Name(id) end
+    local crafts = math.ceil(qty / rec.min)
+    local lines = { name(rec.out) .. " ×" .. qty .. " - " .. T.CHAT_MATS }
+    for _, x in ipairs(rec.re) do lines[#lines + 1] = (x[2] * crafts) .. " × " .. name(x[1]) end
+    -- chat box closed: a preview in your own chat window, sent to nobody
+    if not box then
+        print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_PREVIEW)
+        for _, msg in ipairs(lines) do print("  " .. msg) end
+        return
+    end
     local chatType = box:GetAttribute("chatType") or "SAY"
     local target
     if chatType == "WHISPER" or chatType == "BN_WHISPER" then target = box:GetAttribute("tellTarget")
     elseif chatType == "CHANNEL" then target = box:GetAttribute("channelTarget") end
     if chatType == "BN_WHISPER" then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CHAT_BN) return end
     local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    local crafts = math.ceil(qty / rec.min)
-    local function name(id) return CB.Link(id, true) or CB.Name(id) end
-    local lines = { name(rec.out) .. " ×" .. qty .. " - " .. T.CHAT_MATS }
-    for _, x in ipairs(rec.re) do lines[#lines + 1] = (x[2] * crafts) .. " × " .. name(x[1]) end
     for _, msg in ipairs(lines) do pcall(send, msg, chatType, nil, target) end
     if ChatEdit_DeactivateChat and box:GetText() == "" then ChatEdit_DeactivateChat(box) end
 end
