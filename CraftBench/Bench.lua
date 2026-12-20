@@ -20,6 +20,7 @@ local Panel, Header, EditPrice, bench = U.Panel, U.Header, U.EditPrice, U.bench
 
 -- returns two texts: "Revente HV ×18 : 3po 60pa (après taxe 5 %)" and "Bénéfice : +1po 20pa"
 local function ResaleLine(itemID, qty, cost, costMissing)
+    if itemID and itemID < 0 then return "|cff9d9d9d" .. T.AH_SELL .. " : " .. T.NO_ITEM .. "|r", "" end
     local p, net = CB.Resale(itemID)
     if not p then return "|cff9d9d9d" .. T.AH_SELL .. " : " .. T.NO_AH .. "|r", "" end
     local gain = net * qty - cost
@@ -224,12 +225,35 @@ local function MakeShopRow(parent)
     return r
 end
 
+-- the list the bench shows: every recipe ("all", default) or only the selected
+-- profession's ("prof"); the shopping list, the totals, the Auctionator list
+-- and "Clear the list" all follow it
+local function BenchList()
+    if db.listMode ~= "prof" then return db.list end
+    local out = {}
+    for _, e in ipairs(db.list) do
+        local rec = CB.recipes[e.id]
+        if rec and rec.prof == db.prof then out[#out + 1] = e end
+    end
+    return out
+end
+
 local function BuildBench(p)
     local left = Panel(p)
     left:SetPoint("TOPLEFT", 6, -4)
     left:SetSize(440, 520)
     local h1 = Header(left, T.LIST)
     h1:SetPoint("TOPLEFT", 12, -10)
+    bench.mode = Btn(left, "", 150, 20)
+    bench.mode:SetPoint("TOPRIGHT", -12, -10)
+    bench.mode:SetScript("OnClick", function()
+        db.listMode = db.listMode == "prof" and "all" or "prof"
+        CB.Changed()
+    end)
+    bench.mode:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MODE_LIST_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    bench.mode:HookScript("OnLeave", function() GameTooltip:Hide() end)
     bench.listScroll = Scroll(left, 404, 474)
     bench.listScroll:SetPoint("TOPLEFT", 8, -36)
     bench.empty = Text(left, "GameFontDisable", "CENTER")
@@ -289,17 +313,24 @@ local function BuildBench(p)
     bench.atr = Btn(right, T.ATR_LIST, 150, 24)
     bench.atr:SetPoint("BOTTOMRIGHT", -12, 10)
     bench.atr:SetScript("OnClick", function()
-        local plan = CB.Plan(db.list, db.useInv)
+        local plan = CB.Plan(BenchList(), db.useInv)
         local ok, n = CB.MakeShoppingList(plan)
         if ok then print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_DONE:format(L.TITLE, n))
         else print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.ATR_NONE) end
     end)
-    -- empties the whole crafting list, after a confirmation
+    -- empties the crafting list (only the profession shown, in that view), after a confirmation
     StaticPopupDialogs.CRAFTBENCH_CLEAR = {
         text = "%s", button1 = YES, button2 = NO,
         hideOnEscape = true, timeout = 0, whileDead = true, showAlert = true,
         OnAccept = function()
-            wipe(db.list)
+            if db.listMode == "prof" then
+                for i = #db.list, 1, -1 do
+                    local rec = CB.recipes[db.list[i].id]
+                    if rec and rec.prof == db.prof then table.remove(db.list, i) end
+                end
+            else
+                wipe(db.list)
+            end
             print("|cff4fb5ff" .. L.TITLE .. "|r " .. T.CLEAR_DONE)
             CB.Changed()
         end,
@@ -307,8 +338,9 @@ local function BuildBench(p)
     bench.clear = Btn(right, T.CLEAR, 130, 24)
     bench.clear:SetPoint("RIGHT", bench.atr, "LEFT", -6, 0)
     bench.clear:SetScript("OnClick", function()
-        if #db.list == 0 then return end
-        StaticPopup_Show("CRAFTBENCH_CLEAR", T.CLEAR_ASK:format(#db.list))
+        local n = #BenchList()
+        if n == 0 then return end
+        StaticPopup_Show("CRAFTBENCH_CLEAR", T.CLEAR_ASK:format(n))
     end)
 end
 
@@ -336,12 +368,14 @@ end
 
 local function RenderBench()
     bench.useInv:SetChecked(db.useInv)
+    local list = BenchList()
+    bench.mode:SetText(db.listMode == "prof" and T.LIST_PROF:format(CB.PROF_NAMES[db.prof] or "?") or T.LIST_ALL)
     bench.craftPool:Reset(); bench.nodePool:Reset(); bench.shopPool:Reset()
     local child = bench.listScroll.child
     local y = 0
     local skill = CB.Skill(db.prof)
-    bench.empty:SetShown(#db.list == 0)
-    for _, e in ipairs(db.list) do
+    bench.empty:SetShown(#list == 0)
+    for _, e in ipairs(list) do
         local rec = CB.recipes[e.id]
         if rec then
             local plan = CB.Plan({ { id = rec.id, qty = e.qty } }, db.useInv)
@@ -426,7 +460,7 @@ local function RenderBench()
 
     -- shopping list: what the recipes need directly, and under a material you
     -- craft (bolts…) the materials it takes, like the crafting tree
-    local plan = CB.Plan(db.list, db.useInv)
+    local plan = CB.Plan(list, db.useInv)
     for id, a in pairs(plan.agg) do a.id = id end
     local function shown(a) return a.buy > 0 or a.stock > 0 or a.craft > 0 or CB.Craftable(a.id) end
     local function order(list)
@@ -460,7 +494,7 @@ local function RenderBench()
     local sc = bench.shopScroll.child
     local sy, missing, band = 0, 0, 0
     local anchor = {} -- [depth] = y (in the list) where the connector of the next row at that depth starts
-    bench.shopEmpty:SetShown(#db.list == 0)
+    bench.shopEmpty:SetShown(#list == 0)
     for _, row in ipairs(rows) do
         local a, id = row.a, row.a.id
         if row.depth == 0 then band = band + 1 end
@@ -534,19 +568,20 @@ local function RenderBench()
     end
     sc:SetHeight(math.max(10, -sy))
 
-    bench.total:SetText(#db.list > 0 and Money(plan.total) or "")
-    if db.useInv and #db.list > 0 then
-        local full = CB.Plan(db.list, false)
+    bench.total:SetText(#list > 0 and Money(plan.total) or "")
+    if db.useInv and #list > 0 then
+        local full = CB.Plan(list, false)
         bench.noInv:SetText(T.NO_INV .. " : " .. Money(full.total))
         bench.saved:SetText(T.SAVED .. " : |cff5fe04a" .. GetMoneyString(math.floor(full.total - plan.total + 0.5), true) .. "|r")
     else
         bench.noInv:SetText(""); bench.saved:SetText("")
     end
     bench.missing:SetText(missing > 0 and T.MISSING:format(missing) or "")
-    bench.atr:SetEnabled(CB.HasAuctionator() and #db.list > 0)
+    bench.atr:SetEnabled(CB.HasAuctionator() and #list > 0)
 end
 
 
 U.ResaleLine = ResaleLine
+U.BenchList = BenchList
 U.BuildBench = BuildBench
 U.RenderBench = RenderBench

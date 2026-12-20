@@ -548,13 +548,13 @@ function CB.Refresh()
     if CB.RefreshTracker then CB.RefreshTracker() end
     if not (frame and frame:IsShown()) then return end
     CB.ResetMemo()
-    local tabs = { T.TAB_BENCH .. " (" .. #db.list .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV }
+    local tabs = { T.TAB_BENCH .. " (" .. #U.BenchList() .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV }
     for i = 1, 3 do
         local tab = _G["CraftBenchFrameTab" .. i]
         tab:SetText(tabs[i])
         if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
     end
-    local labels, counts = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV }, { #db.list, #db.cmp }
+    local labels, counts = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV }, { #U.BenchList(), #db.cmp }
     for i, b in ipairs(navs) do
         b.text:SetText(labels[i])
         b.count:SetText(counts[i] and counts[i] > 0 and counts[i] or "")

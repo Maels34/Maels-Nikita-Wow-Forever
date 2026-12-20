@@ -107,7 +107,8 @@ CB.recipes = {}        -- recipeId -> {id, prof, en, skill, out, min, max, re = 
 CB.makers = {}         -- itemId -> {recipe, ...}
 CB.users = {}          -- itemId -> {recipe, ...}
 CB.byProf = {}         -- profId -> {recipe, ...}
-CB.enNames = {}        -- itemId -> English name
+CB.enNames = {}        -- itemId -> English name (-spellID for an enchant)
+local spellIcons = {}  -- -spellID -> icon path from the catalog
 CB.loaded = false
 
 function CB.LoadRecipes()
@@ -125,11 +126,16 @@ function CB.LoadRecipes()
         if type(item) == "table" and item.name then CB.enNames[id] = item.name end
     end
     for id, r in pairs(A.CraftRecipes) do
-        if type(r) == "table" and r.outputItemID and type(r.reagents) == "table" and #r.reagents > 0 and not r.gathering then
+        -- an enchant makes no item: its "output" is the spell itself, kept as a
+        -- negative id (-spellID) that CB.Name / Icon / Quality understand and
+        -- every price function ignores
+        if type(r) == "table" and type(r.reagents) == "table" and #r.reagents > 0 and not r.gathering
+            and (r.outputItemID or r.professionID == 333) then
             local rec = {
                 id = id, prof = r.professionID, en = r.name, skill = r.skill or 0,
-                out = r.outputItemID, min = r.outputMin or 1, max = r.outputMax or r.outputMin or 1, re = {},
+                out = r.outputItemID or -id, min = r.outputMin or 1, max = r.outputMax or r.outputMin or 1, re = {},
             }
+            if not r.outputItemID then rec.spell = true; spellIcons[-id] = r.icon; rec.min, rec.max = 1, 1 end
             if rec.min < 1 then rec.min = 1 end
             for _, x in ipairs(r.reagents) do
                 if x.itemID then rec.re[#rec.re + 1] = { x.itemID, x.count or 1 } end
@@ -137,8 +143,10 @@ function CB.LoadRecipes()
             CB.recipes[id] = rec
             CB.byProf[rec.prof] = CB.byProf[rec.prof] or {}
             table.insert(CB.byProf[rec.prof], rec)
-            CB.makers[rec.out] = CB.makers[rec.out] or {}
-            table.insert(CB.makers[rec.out], rec)
+            if not rec.spell then
+                CB.makers[rec.out] = CB.makers[rec.out] or {}
+                table.insert(CB.makers[rec.out], rec)
+            end
             for _, x in ipairs(rec.re) do
                 CB.users[x[1]] = CB.users[x[1]] or {}
                 table.insert(CB.users[x[1]], rec)
@@ -159,9 +167,15 @@ local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local names, quals = {}, {}
 CB.itemDirty = false
 
+local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
 function CB.Name(id)
     local n = names[id]
     if n then return n end
+    if id and id < 0 then
+        n = GetSpellName(-id)
+        if n then names[id] = n; return n end
+        return CB.enNames[id] or ("#" .. id)
+    end
     n = GetItemInfo(id)
     if n then names[id] = n; return n end
     if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
@@ -169,9 +183,13 @@ function CB.Name(id)
 end
 function CB.EnName(id) return CB.enNames[id] end
 function CB.Icon(id)
+    if id and id < 0 then
+        return spellIcons[id] or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(-id)) or 134400
+    end
     return (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or 134400
 end
 function CB.Quality(id)
+    if id and id < 0 then return 1 end
     local q = quals[id]
     if q then return q end
     q = select(3, GetItemInfo(id))
@@ -179,7 +197,7 @@ function CB.Quality(id)
     return q or 1
 end
 -- one value only: select() would also return the fields after sellPrice
-function CB.SellPrice(id) local p = select(11, GetItemInfo(id)); return p end
+function CB.SellPrice(id) if id and id < 0 then return nil end local p = select(11, GetItemInfo(id)); return p end
 
 -- auction resale: price Auctionator knows, and what you receive after the 5 % house cut
 CB.AH_CUT = 0.05
@@ -219,7 +237,7 @@ function CB.HasAuctionator() local a = Atr(); return a and a.GetAuctionPriceByIt
 
 local function AtrCall(fn, id)
     local a = Atr()
-    if not (a and a[fn]) then return nil end
+    if not (a and a[fn]) or (id and id < 0) then return nil end
     local ok, v = pcall(a[fn], ATR_ID, id)
     if ok and type(v) == "number" and v > 0 then return v end
 end
@@ -227,7 +245,7 @@ end
 function CB.AuctionPrice(id) return AtrCall("GetAuctionPriceByItemID", id) end
 function CB.AuctionAge(id)
     local a = Atr()
-    if not (a and a.GetAuctionAgeByItemID) then return nil end
+    if not (a and a.GetAuctionAgeByItemID) or (id and id < 0) then return nil end
     local ok, v = pcall(a.GetAuctionAgeByItemID, ATR_ID, id)
     return ok and type(v) == "number" and v or nil
 end
@@ -696,10 +714,36 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
+-- A craft just done (the player's successful cast of a recipe spell: Craft Bench
+-- recipe ids are spell ids). The bench list counts it down by what one craft
+-- makes (an enchant counts 1) and drops the recipe once all of it is made.
+function CB.OnCrafted(spellID)
+    if type(spellID) ~= "number" or (issecretvalue and issecretvalue(spellID)) then return end
+    local db = CraftBenchDB
+    if not (db and db.list) then return end
+    for i, e in ipairs(db.list) do
+        if e.id == spellID then
+            if not CB.LoadRecipes() then return end
+            local rec = CB.recipes[spellID]
+            if not rec then return end
+            e.qty = e.qty - (rec.min or 1)
+            local name = CB.ColorName(rec.out)
+            if e.qty <= 0 then
+                table.remove(db.list, i)
+                print("|cff4fb5ff" .. L.TITLE .. "|r " .. ns.UI.T.CRAFT_DONE:format(name))
+            else
+                print("|cff4fb5ff" .. L.TITLE .. "|r " .. ns.UI.T.CRAFTED:format(name, e.qty))
+            end
+            CB.Changed()
+            return
+        end
+    end
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(self, event, arg1)
+ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             CraftBenchDB = CopyDefaults(CraftBenchDB or {}, DEFAULTS)
@@ -716,6 +760,7 @@ ev:SetScript("OnEvent", function(self, event, arg1)
             "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
             pcall(self.RegisterEvent, self, e)
         end
+        pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
         if CB.OnLogin then CB.OnLogin() end
         return
     end
@@ -733,6 +778,8 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         CB.ScanKnownRecipes()
     elseif event == "SKILL_LINES_CHANGED" then
         CB.ScanSkills()
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        CB.OnCrafted(arg3)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if CB.IsShown and CB.IsShown() then CB.Changed() end
     end

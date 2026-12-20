@@ -214,7 +214,8 @@ local function ItemTip(owner, id)
     owner:SetScript("OnEnter", function(self)
         if not self.itemID then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(self.itemID)
+        if self.itemID < 0 then GameTooltip:SetSpellByID(-self.itemID) -- an enchant (see CB.LoadRecipes)
+        else GameTooltip:SetItemByID(self.itemID) end
         local en = CB.EnName(self.itemID)
         if en and en ~= CB.Name(self.itemID) then GameTooltip:AddLine(en, 0.6, 0.6, 0.6) end
         GameTooltip:Show()
