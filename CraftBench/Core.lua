@@ -431,24 +431,20 @@ local function RecipeInOpenWindow(id)
     return false
 end
 
--- Crafts n times when the profession window shows the recipe; otherwise opens
--- the window on it (the next click crafts). An enchant needs the item to
--- enchant: the recipe is only selected, the game's Enchant button does the rest.
--- returns "craft" | "open" | "enchant" | "combat" | "fail"
-function CB.CraftOrOpen(rec, n)
+CB.RecipeInOpenWindow = RecipeInOpenWindow
+
+-- Crafts n times; the game only allows it while the profession window is open
+-- (opening it from here did not select the recipe on Forever, so the bench no
+-- longer opens it: the button waits for the window). An enchant is cast once
+-- and the game then asks for the item to enchant.
+-- returns "craft" | "enchant" | "closed" | "combat" | "fail"
+function CB.Craft(rec, n)
     local TS = C_TradeSkillUI
     if InCombatLockdown() then return "combat" end
-    if not TS then return "fail" end
-    if not rec.spell and TS.CraftRecipe and RecipeInOpenWindow(rec.id) then
-        return pcall(TS.CraftRecipe, rec.id, n) and "craft" or "fail"
-    end
-    local opened = false
-    local util = rawget(_G, "ProfessionsUtil")
-    if util and util.OpenProfessionFrameToRecipe then opened = pcall(util.OpenProfessionFrameToRecipe, rec.id) end
-    if not opened and TS.OpenRecipe then opened = pcall(TS.OpenRecipe, rec.id) end
-    if not opened and TS.OpenTradeSkill then opened = pcall(TS.OpenTradeSkill, rec.prof) end
-    if not opened then return "fail" end
-    return rec.spell and "enchant" or "open"
+    if not (TS and TS.CraftRecipe) then return "fail" end
+    if not RecipeInOpenWindow(rec.id) then return "closed" end
+    if not pcall(TS.CraftRecipe, rec.id, rec.spell and 1 or n) then return "fail" end
+    return rec.spell and "enchant" or "craft"
 end
 
 function CB.Skill(prof)
@@ -813,7 +809,7 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         CB.ScanSkills()
         C_Timer.After(2, CB.ScanBags)
         for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
-            "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+            "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
             pcall(self.RegisterEvent, self, e)
         end
         pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -827,6 +823,8 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         CB.bankOpen = false
     elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" then
         CB.ScanBags()
+    elseif event == "TRADE_SKILL_CLOSE" then
+        CB.Changed() -- the bench's Craft buttons wait for the profession window
     elseif event == "TRADE_SKILL_SHOW" then
         if CB.AttachProfessionButton then CB.AttachProfessionButton() end
         C_Timer.After(0.5, CB.ScanKnownRecipes)

@@ -466,11 +466,14 @@ local function RenderBench()
             r.strip:SetColorTexture(col[1], col[2], col[3], 0.9)
             r.status:SetText(status)
             r.status:SetTextColor(col[1], col[2], col[3])
+            -- crafting needs the profession window open on this profession
             local ok = known ~= false and not (s and s < rec.skill) and can > 0
-            r.make:SetText(rec.spell and T.MAKE_ENCH or (ok and T.MAKE_N:format(n * rec.min)) or T.MAKE)
-            r.make:SetEnabled(ok)
+            local ready = ok and CB.RecipeInOpenWindow(rec.id)
+            if ok and not ready then r.make:SetText(T.MAKE_OPEN:format(CB.PROF_NAMES[rec.prof] or ""))
+            else r.make:SetText(rec.spell and T.MAKE_ENCH or (ok and T.MAKE_N:format(n * rec.min)) or T.MAKE) end
+            r.make:SetEnabled(ready and true or false)
             r.make:SetScript("OnClick", function()
-                local res = CB.CraftOrOpen(rec, n)
+                local res = CB.Craft(rec, n)
                 local msg = T["MAKE_" .. res] or T.MAKE_fail
                 print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg:format(CB.ColorName(rec.out), n, CB.PROF_NAMES[rec.prof] or ""))
             end)
