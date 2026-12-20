@@ -233,6 +233,7 @@ local function IconButton(parent, size)
     b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
     b.border:SetAllPoints()
     ItemTip(b)
+    b:SetScript("OnClick", function(self) CB.InsertLink(self.itemID) end) -- shift-click: link in chat
     function b:SetItem(id)
         self.itemID = id
         self.tex:SetTexture(CB.Icon(id))

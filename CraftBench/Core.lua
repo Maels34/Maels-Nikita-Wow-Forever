@@ -206,6 +206,28 @@ function CB.Resale(id)
     if not p then return nil end
     return p, math.floor(p * (1 - CB.AH_CUT))
 end
+-- chat link of an item (or of an enchant's spell, id < 0); built by hand when
+-- the client has not cached the item yet
+function CB.Link(id)
+    if not id then return nil end
+    if id < 0 then
+        local get = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+        return get and get(-id)
+    end
+    local link = select(2, GetItemInfo(id))
+    if link then return link end
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[CB.Quality(id)]
+    return (c and c.hex or "|cffffffff") .. "|Hitem:" .. id .. "::::::::::::|h[" .. CB.Name(id) .. "]|h|r"
+end
+
+-- shift-click: put the link in the chat box
+function CB.InsertLink(id)
+    if not IsModifiedClick("CHATLINK") then return false end
+    local link = CB.Link(id)
+    if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+    return true
+end
+
 function CB.ColorName(id)
     local q = CB.Quality(id)
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
