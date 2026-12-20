@@ -82,6 +82,13 @@ local function TrRow(parent)
     r.plus = Btn(r, "+", 18, 18); r.plus:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
     r.qty = Text(r, "GameFontHighlightSmall", "CENTER"); r.qty:SetWidth(30); r.qty:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
     r.minus = Btn(r, "-", 18, 18); r.minus:SetPoint("RIGHT", r.qty, "LEFT", -2, 0)
+    -- play: crafts the recipe (as many as the list asks and the bags allow)
+    r.play = Btn(r, "", 18, 18); r.play:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
+    r.play.arrow = r.play:CreateTexture(nil, "OVERLAY")
+    r.play.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+    r.play.arrow:SetSize(12, 12)
+    r.play.arrow:SetPoint("CENTER", 1, 0)
+    r.play:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.head = Text(r, "GameFontNormal")
     r.head:SetPoint("LEFT", 2, 0)
     r.headR = Text(r, "GameFontDisableSmall", "RIGHT")
@@ -93,14 +100,14 @@ local function TrRow(parent)
         local isHead, isRec, isMat = kind == "head", kind == "rec", kind == "mat"
         self.head:SetShown(isHead); self.headR:SetShown(isHead); self.line:SetShown(isHead)
         self.icon:SetShown(not isHead); self.name:SetShown(not isHead); self.link:SetShown(not isHead)
-        self.minus:SetShown(isRec); self.plus:SetShown(isRec); self.qty:SetShown(isRec); self.del:SetShown(isRec)
+        self.minus:SetShown(isRec); self.play:SetShown(isRec); self.plus:SetShown(isRec); self.qty:SetShown(isRec); self.del:SetShown(isRec)
         self.val:SetShown(isMat)
         self.check:Hide()
         local x = (depth or 0) * 16
         self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 2 + x, 0)
         self.name:ClearAllPoints(); self.name:SetPoint("LEFT", 24 + x, 0)
         local w = self:GetWidth()
-        self.name:SetWidth(isRec and (w - 24 - x - 100) or (w - 24 - x - 74))
+        self.name:SetWidth(isRec and (w - 24 - x - 124) or (w - 24 - x - 74))
         self.check:ClearAllPoints(); self.check:SetPoint("RIGHT", self.icon, "LEFT", -1, 0)
     end
     return r
@@ -141,6 +148,20 @@ function CB.RefreshTracker()
                 r.plus:SetScript("OnClick", function() e.qty = e.qty + 1; e.ex = nil; CB.Changed() end)
                 -- the cross takes it off this list only; it stays on the bench
                 r.del:SetScript("OnClick", function() e.track = nil; CB.Changed() end)
+                local ready, n, why = CB.CraftCheck(rec, e.qty)
+                r.play:SetEnabled(ready)
+                r.play.arrow:SetVertexColor(ready and 0.37 or 0.45, ready and 0.88 or 0.45, ready and 0.29 or 0.45)
+                r.play:SetScript("OnClick", function()
+                    local res = CB.Craft(rec, n)
+                    local msg = T["MAKE_" .. res] or T.MAKE_fail
+                    print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg:format(CB.ColorName(rec.out), n))
+                end)
+                r.play:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                    if ready then GameTooltip:AddLine(T.PLAY_TIP:format(n * rec.min), 1, 1, 1)
+                    else GameTooltip:AddLine(T["WHY_" .. why]:format(CB.PROF_NAMES[rec.prof] or "", rec.skill), 1, 0.82, 0, true) end
+                    GameTooltip:Show()
+                end)
             end
         end
         y = y - 4

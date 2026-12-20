@@ -455,6 +455,20 @@ end
 
 CB.RecipeInOpenWindow = RecipeInOpenWindow
 
+-- can this character craft qty items of rec right now?
+-- returns ready (window open, known, skill, materials), crafts to do, reason key
+-- when not ready: "closed" | "nomats" | "skill" | "not" | "unchecked"
+function CB.CraftCheck(rec, qty)
+    local known, can = CB.KnownHere(rec), CB.CraftableNow(rec)
+    local s = CB.Skill(rec.prof)
+    local n = math.max(1, math.min(can, math.ceil(qty / rec.min)))
+    if known == false then return false, n, "not" end
+    if s and s < rec.skill then return false, n, "skill" end
+    if can == 0 then return false, n, known == nil and "unchecked" or "nomats" end
+    if not RecipeInOpenWindow(rec.id) then return false, n, "closed" end
+    return true, n
+end
+
 -- Crafts n times; the game only allows it while the profession window is open
 -- (opening it from here did not select the recipe on Forever, so the bench no
 -- longer opens it: the button waits for the window). An enchant is cast once
