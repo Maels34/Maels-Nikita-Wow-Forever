@@ -10,6 +10,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
+| [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.0 | Un bouton pour retirer tout son équipement et le remettre |
 | [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
 
 ## Installation
@@ -64,6 +65,14 @@ Mesure les distances sur la carte du monde, entre deux points ou le long d'un tr
 ## Quest XP Percent
 
 Affiche le pourcentage de niveau que rapporte chaque quête prête à être rendue, et ajoute des boutons de suivi rapide au journal de quêtes. Fonctionne avec le suivi et le journal de Blizzard, ou ceux de DaylightUI.
+
+## Tout déséquiper (Strip Gear)
+
+Un bouton sur la fenêtre du personnage (celle de Daylight UI, à côté d'« Ensembles d'équipement », ou celle du jeu) range dans les sacs toutes les pièces portées ; un second clic remet exactement les mêmes pièces, chacune à sa place. Survolez-le pour voir les pièces à remettre.
+
+- Commandes : `/strip` ou `/nu`
+- Aussi dans le compartiment d'addons (menu des addons de la minicarte).
+- Pas en combat. Si les sacs sont pleins, ce qui ne rentre pas reste équipé.
 
 ## Quel addon ? (Which Addon?)
 

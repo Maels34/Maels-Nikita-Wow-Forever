@@ -10,6 +10,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
+| [Strip Gear](#strip-gear) | 1.0.0 | One button to take off all your gear and put it back on |
 | [Which Addon?](#which-addon) | 1.1.0 | Hover any UI element to see which addon owns it |
 
 ## Installation
@@ -64,6 +65,14 @@ Measure distances on the world map, between two points or along a path of points
 ## Quest XP Percent
 
 Shows how much of your level each ready-to-turn-in quest gives, and adds quick tracking buttons to the quest log. Works with Blizzard's quest tracker and log, or DaylightUI's.
+
+## Strip Gear
+
+A button on the character window (Daylight UI's, beside "Equipment sets", or the game's) takes off every equipped piece into your bags; click it again to put the very same pieces back on, each in its own slot. Hover it to see the pieces waiting to go back on.
+
+- Commands: `/strip` or `/nu`
+- Also in the addon compartment (minimap addon menu).
+- Not in combat. If your bags are full, what does not fit stays equipped.
 
 ## Which Addon?
 

@@ -1,0 +1,14 @@
+## Interface: 120100, 120105, 16001
+## Title: Strip Gear
+## Title-frFR: Tout déséquiper
+## Notes: One button on the character window takes off all your gear, and puts the same pieces back on.
+## Notes-frFR: Un bouton sur la fenêtre du personnage retire tout votre équipement, puis remet exactement les mêmes pièces.
+## Author: Maels Nikita
+## Version: 1.0.0
+## Category: Inventory
+## Category-frFR: Inventaire
+## OptionalDeps: DaylightUI
+## SavedVariablesPerCharacter: StripGearDB
+## AddonCompartmentFunc: StripGear_Toggle
+
+Core.lua
