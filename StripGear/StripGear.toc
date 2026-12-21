@@ -4,7 +4,7 @@
 ## Notes: One button on the character window takes off all your gear, and puts the same pieces back on.
 ## Notes-frFR: Un bouton sur la fenêtre du personnage retire tout votre équipement, puis remet exactement les mêmes pièces.
 ## Author: Maels Nikita
-## Version: 1.0.1
+## Version: 1.0.2
 ## Category: Inventory
 ## Category-frFR: Inventaire
 ## OptionalDeps: DaylightUI

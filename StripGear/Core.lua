@@ -49,22 +49,40 @@ end
 local FIRST_SLOT, LAST_SLOT = 1, 19
 local BAGS_LAST = NUM_BAG_SLOTS or 4
 
-local db   -- StripGearDB: { saved = { [invSlot] = { guid = , link = } } }
+local db   -- StripGearDB: { saved = { [invSlot] = { guid = , link = } } } (guid nil when unreadable)
 
 -- ---------------------------------------------------------------------
 -- Item helpers
 
-local function EquippedGUID(slot)
-    if not GetInventoryItemID("player", slot) then return nil end
-    local loc = ItemLocation:CreateFromEquipmentSlot(slot)
-    if not C_Item.DoesItemExist(loc) then return nil end
-    return C_Item.GetItemGUID(loc)
+-- Forever can hand out item GUIDs (and sometimes links) as secret values,
+-- which error when compared: every read goes through Plain, and an item is
+-- known by its GUID when readable, otherwise by its link.
+local function Plain(v)
+    if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+    return v
 end
 
-local function BagGUID(bag, slot)
-    local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
-    if not C_Item.DoesItemExist(loc) then return nil end
-    return C_Item.GetItemGUID(loc)
+local function GUIDAt(loc)
+    local ok, exists = pcall(C_Item.DoesItemExist, loc)
+    if not ok or Plain(exists) ~= true then return nil end
+    local read, guid = pcall(C_Item.GetItemGUID, loc)
+    guid = read and Plain(guid) or nil
+    if type(guid) == "string" and guid ~= "" then return guid end
+end
+
+-- What is worn in a slot: nil when empty, else { guid = , link = }.
+local function Worn(slot)
+    if not Plain(GetInventoryItemID("player", slot)) then return nil end
+    return {
+        guid = GUIDAt(ItemLocation:CreateFromEquipmentSlot(slot)),
+        link = Plain(GetInventoryItemLink("player", slot)),
+    }
+end
+
+local function Same(a, b)
+    if not (a and b) then return false end
+    if a.guid and b.guid then return a.guid == b.guid end
+    return a.link ~= nil and a.link == b.link
 end
 
 -- Empty slots of plain bags (a quiver or a soul bag takes no armor).
@@ -72,6 +90,7 @@ local function FreeBagSlots()
     local free = {}
     for bag = 0, BAGS_LAST do
         local n, family = C_Container.GetContainerNumFreeSlots(bag)
+        n, family = Plain(n), Plain(family)
         if n and n > 0 and (family == 0 or family == nil) then
             for s = 1, C_Container.GetContainerNumSlots(bag) do
                 if not C_Container.GetContainerItemInfo(bag, s) then
@@ -83,15 +102,23 @@ local function FreeBagSlots()
     return free
 end
 
-local function BagIndex()
-    local where = {}
+-- Every item in the bags: { bag, slot, guid, link, locked }.
+local function BagItems()
+    local list = {}
     for bag = 0, BAGS_LAST do
         for s = 1, C_Container.GetContainerNumSlots(bag) do
-            local guid = BagGUID(bag, s)
-            if guid then where[guid] = { bag, s } end
+            local info = C_Container.GetContainerItemInfo(bag, s)
+            if info then
+                list[#list + 1] = {
+                    bag, s,
+                    guid = GUIDAt(ItemLocation:CreateFromBagAndSlot(bag, s)),
+                    link = Plain(C_Container.GetContainerItemLink(bag, s)),
+                    locked = Plain(info.isLocked) == true,
+                }
+            end
         end
     end
-    return where
+    return list
 end
 
 local function CanAct()
@@ -104,11 +131,17 @@ end
 -- Drop saved entries already back where they belong.
 local function Prune()
     for slot, e in pairs(db.saved) do
-        if EquippedGUID(slot) == e.guid then db.saved[slot] = nil end
+        if Same(Worn(slot), e) then db.saved[slot] = nil end
     end
 end
 
 local function HasSaved() return next(db.saved) ~= nil end
+
+local function CountSaved()
+    local n = 0
+    for _ in pairs(db.saved) do n = n + 1 end
+    return n
+end
 
 -- ---------------------------------------------------------------------
 -- Strip and wear. Each runs a pass, then up to two more 0.3 s apart for
@@ -120,20 +153,20 @@ local function StripPass(try, total)
     local free = FreeBagSlots()
     local moved, left = 0, 0
     for slot = FIRST_SLOT, LAST_SLOT do
-        local guid = EquippedGUID(slot)
-        if guid and not IsInventoryItemLocked(slot) then
+        local item = Worn(slot)
+        if item and not IsInventoryItemLocked(slot) then
             local spot = table.remove(free, 1)
             if spot then
-                db.saved[slot] = { guid = guid, link = GetInventoryItemLink("player", slot) }
                 PickupInventoryItem(slot)
                 if CursorHasItem() then
                     C_Container.PickupContainerItem(spot[1], spot[2])
+                    db.saved[slot] = item
                     moved = moved + 1
                 end
             else
                 left = left + 1
             end
-        elseif guid then
+        elseif item then
             left = left + 1
         end
     end
@@ -146,29 +179,31 @@ local function StripPass(try, total)
     if total > 0 then Say(T.stripped:format(total)) end
     if left > 0 then Say(T.noSpace:format(left)) end
     if total == 0 and left == 0 then Say(T.nothing) end
-    C_Timer.After(0.3, Refresh)
-end
-
-local function CountSaved()
-    local n = 0
-    for _ in pairs(db.saved) do n = n + 1 end
-    return n
+    Refresh()
+    C_Timer.After(0.5, Refresh)
 end
 
 local function WearPass(try, start)
     Prune()
-    local where = BagIndex()
-    local waiting, missing = 0, {}
+    local bags = BagItems()
+    local taken = {}
+    local function Find(e)
+        for i, it in ipairs(bags) do
+            if not taken[i] and Same(it, e) then taken[i] = true return it end
+        end
+    end
+    local waiting, missing, missingSlots = 0, {}, {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local e = db.saved[slot]
         if e then
-            local spot = where[e.guid]
-            if not spot then
+            local it = Find(e)
+            if not it then
                 missing[#missing + 1] = e.link or "?"
-            elseif C_Container.GetContainerItemInfo(spot[1], spot[2]).isLocked then
+                missingSlots[slot] = true
+            elseif it.locked then
                 waiting = waiting + 1
             else
-                C_Container.PickupContainerItem(spot[1], spot[2])
+                C_Container.PickupContainerItem(it[1], it[2])
                 if CursorHasItem() then
                     PickupInventoryItem(slot)   -- a piece worn there meanwhile goes to the bag slot it came from
                 end
@@ -185,9 +220,7 @@ local function WearPass(try, start)
     if #missing > 0 then
         Say(T.missing:format(table.concat(missing, " ")))
         -- Forget what is not in the bags, so the button goes back to "strip".
-        for slot, e in pairs(db.saved) do
-            if not where[e.guid] then db.saved[slot] = nil end
-        end
+        for slot in pairs(missingSlots) do db.saved[slot] = nil end
     end
     -- What is still saved now could not go on (locked too long): click again.
     local worn = start - #missing - CountSaved()
@@ -195,11 +228,19 @@ local function WearPass(try, start)
     Refresh()
 end
 
-function StripGear_Toggle()
-    if not db then return end
-    if not CanAct() then return end
+local function Toggle()
+    if not db or not CanAct() then return end
     Prune()
     if HasSaved() then WearPass(1, CountSaved()) else StripPass(1, 0) end
+end
+
+-- Any error goes to the chat (the game's error popup is often turned off).
+function StripGear_Toggle()
+    local ok, err = pcall(Toggle)
+    if not ok then
+        if CursorHasItem() then ClearCursor() end
+        Say("|cffff4040" .. tostring(err) .. "|r")
+    end
 end
 
 -- ---------------------------------------------------------------------
