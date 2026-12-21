@@ -10,7 +10,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Affiche le % de niveau rapporté par chaque quête prête |
-| [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.3 | Un bouton pour retirer tout son équipement et le remettre |
+| [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.4 | Un bouton pour retirer tout son équipement et le remettre |
 | [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
 
 ## Installation

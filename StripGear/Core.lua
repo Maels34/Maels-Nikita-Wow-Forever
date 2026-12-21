@@ -319,25 +319,25 @@ end
 local blizDone = false
 local function TryBlizzard()
     -- The game's window (also the one Daylight UI dresses when you pick it
-    -- over its own): in the title bar, right after the character's name (lower
-    -- down, the model's turning area takes the clicks).
+    -- over its own): in the level bar, left of the centered "Druid level 19"
+    -- (lower down, the model's turning area takes the clicks).
     local frame = _G.CharacterFrame
-    local title = frame and (frame.TitleContainer and frame.TitleContainer.TitleText or _G.CharacterFrameTitleText)
-    if blizDone or not (PaperDollFrame and title) then return end
+    local level = _G.CharacterLevelText
+    if blizDone or not (PaperDollFrame and frame and level) then return end
     local API = DaylightUI and DaylightUI.API
     local b
     if API and API.Button then
-        b = API.Button(PaperDollFrame, T.strip, 20)
+        b = API.Button(PaperDollFrame, T.strip, 22)
     else
         b = CreateFrame("Button", "StripGearButton", PaperDollFrame, "UIPanelButtonTemplate")
-        b:SetSize(110, 20)
+        b:SetSize(110, 22)
     end
     b:SetFrameStrata(frame:GetFrameStrata())
     b:SetFrameLevel(frame:GetFrameLevel() + 50)
     local function Place()
-        local w = Plain(title:GetStringWidth())
+        local w = Plain(level:GetStringWidth())
         b:ClearAllPoints()
-        b:SetPoint("LEFT", title, "LEFT", (type(w) == "number" and w or 120) + 16, 0)
+        b:SetPoint("RIGHT", level, "CENTER", -((type(w) == "number" and w or 160) / 2) - 16, 0)
     end
     Place()
     PaperDollFrame:HookScript("OnShow", Place)
