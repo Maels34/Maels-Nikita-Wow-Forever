@@ -131,7 +131,9 @@ end
 -- Drop saved entries already back where they belong.
 local function Prune()
     for slot, e in pairs(db.saved) do
-        if Same(Worn(slot), e) then db.saved[slot] = nil end
+        -- A locked slot is a piece still on its way out or in: the game
+        -- still reports it there, so it must not count as worn yet.
+        if not IsInventoryItemLocked(slot) and Same(Worn(slot), e) then db.saved[slot] = nil end
     end
 end
 
@@ -179,7 +181,6 @@ local function StripPass(try, total)
     if total > 0 then Say(T.stripped:format(total)) end
     if left > 0 then Say(T.noSpace:format(left)) end
     if total == 0 and left == 0 then Say(T.nothing) end
-    Refresh()
     C_Timer.After(0.5, Refresh)
 end
 
@@ -318,18 +319,28 @@ end
 local blizDone = false
 local function TryBlizzard()
     -- The game's window (also the one Daylight UI dresses when you pick it
-    -- over its own): right of the weapon slots, under the right column.
-    local last = _G.CharacterRangedSlot or _G.CharacterSecondaryHandSlot
-    if blizDone or not (PaperDollFrame and last) then return end
+    -- over its own): in the title bar, right after the character's name (lower
+    -- down, the model's turning area takes the clicks).
+    local frame = _G.CharacterFrame
+    local title = frame and (frame.TitleContainer and frame.TitleContainer.TitleText or _G.CharacterFrameTitleText)
+    if blizDone or not (PaperDollFrame and title) then return end
     local API = DaylightUI and DaylightUI.API
     local b
     if API and API.Button then
-        b = API.Button(PaperDollFrame, T.strip, 24)
+        b = API.Button(PaperDollFrame, T.strip, 20)
     else
         b = CreateFrame("Button", "StripGearButton", PaperDollFrame, "UIPanelButtonTemplate")
-        b:SetSize(110, 22)
+        b:SetSize(110, 20)
     end
-    b:SetPoint("LEFT", last, "RIGHT", 12, 0)
+    b:SetFrameStrata(frame:GetFrameStrata())
+    b:SetFrameLevel(frame:GetFrameLevel() + 50)
+    local function Place()
+        local w = Plain(title:GetStringWidth())
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", title, "LEFT", (type(w) == "number" and w or 120) + 16, 0)
+    end
+    Place()
+    PaperDollFrame:HookScript("OnShow", Place)
     Wire(b)
     blizDone = true
 end
