@@ -10,7 +10,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
-| [Strip Gear](#strip-gear) | 1.0.0 | One button to take off all your gear and put it back on |
+| [Strip Gear](#strip-gear) | 1.0.1 | One button to take off all your gear and put it back on |
 | [Which Addon?](#which-addon) | 1.1.0 | Hover any UI element to see which addon owns it |
 
 ## Installation

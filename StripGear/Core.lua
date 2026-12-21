@@ -6,7 +6,8 @@
 -- The button sits in the footer of Daylight UI's character window, left of
 -- "Equipment sets", made with Daylight UI's public API.Button so it wears the
 -- same look (no Daylight UI code is copied or changed). Without Daylight UI it
--- goes on the game's character window. Also /strip, /nu and the addon
+-- also goes on the game's character window (shown instead when Daylight UI
+-- is set to use it). Also /strip, /nu and the addon
 -- compartment.
 
 local ADDON = ...
@@ -275,10 +276,19 @@ end
 
 local blizDone = false
 local function TryBlizzard()
-    if blizDone or not (PaperDollFrame and CharacterMainHandSlot) then return end
-    local b = CreateFrame("Button", "StripGearButton", PaperDollFrame, "UIPanelButtonTemplate")
-    b:SetSize(110, 22)
-    b:SetPoint("RIGHT", CharacterMainHandSlot, "LEFT", -12, 0)
+    -- The game's window (also the one Daylight UI dresses when you pick it
+    -- over its own): right of the weapon slots, under the right column.
+    local last = _G.CharacterRangedSlot or _G.CharacterSecondaryHandSlot
+    if blizDone or not (PaperDollFrame and last) then return end
+    local API = DaylightUI and DaylightUI.API
+    local b
+    if API and API.Button then
+        b = API.Button(PaperDollFrame, T.strip, 24)
+    else
+        b = CreateFrame("Button", "StripGearButton", PaperDollFrame, "UIPanelButtonTemplate")
+        b:SetSize(110, 22)
+    end
+    b:SetPoint("LEFT", last, "RIGHT", 12, 0)
     Wire(b)
     blizDone = true
 end
@@ -302,9 +312,9 @@ ev:SetScript("OnEvent", function(_, event)
             ticker = C_Timer.NewTicker(1, function()
                 if TryDaylight() then ticker:Cancel() end
             end)
-        else
-            TryBlizzard()
         end
+        TryBlizzard()   -- always: Daylight UI can show the game's window instead of its own
+        if not blizDone and ToggleCharacter then hooksecurefunc("ToggleCharacter", TryBlizzard) end
     else
         Refresh()
     end
