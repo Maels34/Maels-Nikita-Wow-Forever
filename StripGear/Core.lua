@@ -5,7 +5,7 @@
 --
 -- The button sits in the footer of Daylight UI's character window, left of
 -- "Equipment sets", made with Daylight UI's public API.Button so it wears the
--- same look (no Daylight UI code is copied or changed). Without Daylight UI it
+-- same look (no Daylight UI code is copied or changed). It
 -- also goes on the game's character window (shown instead when Daylight UI
 -- is set to use it). Also /strip, /nu and the addon
 -- compartment.
