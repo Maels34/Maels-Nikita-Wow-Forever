@@ -1,7 +1,7 @@
 -- The XP percent in Blizzard's objective tracker (works without DaylightUI).
 --
 -- After Blizzard lays out a quest (QuestObjectiveTracker:UpdateSingle, hooked
--- with hooksecurefunc so its own run stays untainted), a ready quest's title
+-- with hooksecurefunc so its own run stays untainted), the quest's title
 -- gets " +12%" added at its end, in the XP-bar blue.
 --
 -- Taint rules (WoW 12.x, see EllesmereUIQuestTracker_Skin.lua for the field
@@ -12,11 +12,13 @@
 -- Blizzard sized the block for its own title, so the percent is only added
 -- when it fits without a new line; otherwise it goes at the end of the "ready
 -- to turn in" line under the title, and is left out when neither has room
--- (rare: a long title that just fills its last line, and a long turn-in text).
+-- (a long title that just fills its last line, with a long turn-in text or on
+-- a quest in progress, whose objective lines are left alone: a percent there
+-- would read as the objective's own progress).
 -- After a level-up the percent catches up at the next quest update.
 
 local _, ns = ...
-local Percent, AtMaxLevel, Format, IsReady = ns.Percent, ns.AtMaxLevel, ns.Format, ns.IsReady
+local Percent, AtMaxLevel, Format = ns.Percent, ns.AtMaxLevel, ns.Format
 
 -- Adds `tag` at the end of the font string's text if that needs no extra line.
 local function Append(fs, tag)
@@ -35,7 +37,7 @@ end
 local function OnUpdateSingle(tracker, quest)
     if type(quest) ~= "table" or type(quest.GetID) ~= "function" then return end
     local questID = quest:GetID()
-    if not questID or not IsReady(questID) or AtMaxLevel() then return end
+    if not questID or C_QuestLog.IsFailed(questID) or AtMaxLevel() then return end
     local pct = Percent(questID)
     if not pct then return end
     local block = tracker:GetExistingBlock(questID)

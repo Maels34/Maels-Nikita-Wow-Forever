@@ -1,9 +1,9 @@
--- Quest XP Percent: shows, on each ready-to-turn-in quest, the share of the
--- current level's XP that handing it in gives ("+12%").
+-- Quest XP Percent: shows, on each tracked quest (in progress or ready to
+-- turn in), the share of the current level's XP that handing it in gives ("+12%").
 --
 -- This file holds what every part shares (the percent, its format, the
 -- strings) and, when DaylightUI is there, puts the percent at the right end
--- of each ready title in DaylightUI's quest tracker. Without DaylightUI,
+-- of each title in DaylightUI's quest tracker. Without DaylightUI,
 -- BlizzardTracker.lua does the same in Blizzard's objective tracker.
 --
 -- The DaylightUI part is built only on its public plugin API (API.md, "Quest
@@ -56,7 +56,7 @@ if not API or API.major ~= 1 then return end
 DaylightUI:RegisterPlugin(ADDON, {
     needs = { 1, 22 },
     short = "Quest XP",
-    blurb = "XP % of your level on quests ready to turn in.",
+    blurb = "XP % of your level on each tracked quest.",
 })
 
 local me = API.For(ADDON)
@@ -70,7 +70,7 @@ local texts = {}   -- slot frame -> its font string (slots are reused)
 me.AddQuestSlot("xp", {
     width = SLOT_W,
     show = function(quest)
-        return quest.state == "ready" and not AtMaxLevel() and Percent(quest.questID) ~= nil
+        return quest.state ~= "failed" and not AtMaxLevel() and Percent(quest.questID) ~= nil
     end,
     draw = function(slot, quest)
         local fs = texts[slot]

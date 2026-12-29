@@ -9,7 +9,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 | [Craft Bench](#craft-bench) | 1.14.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
-| [Quest XP Percent](#quest-xp-percent) | 1.4.0 | Shows the % of a level each ready quest gives |
+| [Quest XP Percent](#quest-xp-percent) | 1.5.0 | Shows the % of a level each tracked quest gives |
 | [Strip Gear](#strip-gear) | 1.0.4 | One button to take off all your gear and put it back on |
 | [Which Addon?](#which-addon) | 1.1.0 | Hover any UI element to see which addon owns it |
 
@@ -64,7 +64,7 @@ Measure distances on the world map, between two points or along a path of points
 
 ## Quest XP Percent
 
-Shows how much of your level each ready-to-turn-in quest gives, and adds quick tracking buttons to the quest log. Works with Blizzard's quest tracker and log, or DaylightUI's.
+Shows how much of your level each tracked quest gives, in progress or ready to turn in, and adds quick tracking buttons to the quest log. Works with Blizzard's quest tracker and log, or DaylightUI's.
 
 ## Strip Gear
 
