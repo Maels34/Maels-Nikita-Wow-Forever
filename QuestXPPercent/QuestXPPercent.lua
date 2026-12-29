@@ -45,7 +45,29 @@ local function IsReady(questID)
         or C_QuestLog.IsComplete(questID) == true
 end
 
+-- For quests not accepted yet. The game may answer 0 for a quest that isn't in
+-- the log; then Questie, when installed, is asked: it knows each quest's base
+-- XP and scales it to the player's level. Nil when neither knows.
+-- Looked up on each use: Questie may load after this addon.
+local function QuestieXP(questID)
+    local loader = _G.QuestieLoader
+    if type(loader) ~= "table" or type(loader.ImportModule) ~= "function" then return nil end
+    local ok, xp = pcall(function()
+        return loader:ImportModule("QuestXP"):GetQuestLogRewardXP(questID)
+    end)
+    return ok and type(xp) == "number" and xp > 0 and xp or nil
+end
+
+local function OfferPercent(questID)
+    local pct = Percent(questID)
+    if pct then return pct end
+    local need = UnitXPMax("player")
+    local xp = need and need > 0 and QuestieXP(questID)
+    return xp and xp / need * 100 or nil
+end
+
 ns.Percent, ns.AtMaxLevel, ns.Format, ns.IsReady = Percent, AtMaxLevel, Format, IsReady
+ns.OfferPercent = OfferPercent
 
 -------------------------------------------------------------------------------
 -- DaylightUI's quest tracker (only when DaylightUI is loaded)
