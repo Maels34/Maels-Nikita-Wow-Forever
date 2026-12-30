@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.14.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.15.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Shows the % of a level each tracked quest gives |
@@ -42,6 +42,7 @@ Plan your crafts: what they cost in materials, what you still have to buy once y
 **Everywhere else**
 - On the profession window of any profession (the game's or Daylight UI's), "+ Bench" and "+ List" add the selected recipe (as many crafts as the window's quantity box).
 - Shift-click an item to link it in chat (a recipe gives the recipe's link, like [Tailoring: Green Silk Pack]). Ctrl + Shift + click a recipe to send it with its quantity and materials to the channel your chat box is open on, one line per material (chat box closed: a preview only you see).
+- Ctrl-click a recipe you have not learned (card, list, comparison or search result) to put a pin on the map where to get it: nearest trainer, else vendor of the pattern, quest giver or creature that drops it.
 - Enchants are listed under Enchanting.
 - Two looks: the classic game frame, or a flat dark skin with a side menu.
 - With OneForAll (optional, not modified): a button on its skill-up assistant sends the plan to the bench (replace or add), and each card shows which guild members know the recipe (green online, grey offline).

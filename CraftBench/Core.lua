@@ -265,9 +265,11 @@ function CB.ChatRecipe(rec, qty)
     if ChatEdit_DeactivateChat and box:GetText() == "" then ChatEdit_DeactivateChat(box) end
 end
 
--- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it
+-- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it, Ctrl
+-- alone puts a pin on the map where it is learned
 function CB.RecipeClick(rec, qty)
     if IsShiftKeyDown() and IsControlKeyDown() then CB.ChatRecipe(rec, qty) return true end
+    if IsControlKeyDown() then CB.PinRecipe(rec) return true end
     -- Shift: the recipe's own link ([Tailoring: Green Silk Pack]), like the game's
     -- and Daylight UI's recipe lists; the made item's link when the game gives none
     if not IsModifiedClick("CHATLINK") then return false end
@@ -823,7 +825,7 @@ function CB.RecipeSource(rec)
                 local fac = t.sourceText and t.sourceText:match(name:gsub("%p", "%%%0") .. " %((%a+)%)")
                 if not (fac and mine and fac ~= mine) then
                     local zone, x, y = Where(npc)
-                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, faction = fac }
+                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, faction = fac, npc = npc }
                 end
                 out.fee = out.fee or (t.sourceText and t.sourceText:match("trainers ([%dgsc ]-) Skill"))
             end
@@ -848,6 +850,105 @@ function CB.RecipeSource(rec)
         end
     end
     return out
+end
+
+-- Every place with coordinates where the recipe can be had, best kind first:
+-- trainers, else vendors of its pattern, else quest givers, else the creatures
+-- that drop it. Returns a list of { name, map, x, y (0-1), rate }, and its kind.
+local function RecipePlaces(rec)
+    local src = CB.RecipeSource(rec) -- also loads the book's data
+    if not src then return {} end
+    local A = ForeverRecipeBookData
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    local pat, list = {}, {}
+    for _, id in ipairs(src.patterns) do pat[id] = true end
+    local function each(t, fn)
+        for _, v in pairs(t or {}) do
+            if type(v) == "table" and (v.recipeID == rec.id or pat[v.itemID])
+                and not ((v.faction == "Alliance" or v.faction == "Horde") and mine and v.faction ~= mine) then fn(v) end
+        end
+    end
+    local function add(npc, rate)
+        for _, loc in ipairs(npc and npc.locations or {}) do
+            local c, map = loc.coordinates, loc.mapID
+            local inst = A.Instances and A.Instances[loc.zoneID]
+            -- in a dungeon: its entrance
+            if inst and inst.entrance then c, map = inst.entrance, inst.entrance.mapID end
+            if map and c and c.x and c.y then
+                list[#list + 1] = { name = npc.name or "?", map = map, x = c.x / 100, y = c.y / 100, rate = rate }
+            end
+        end
+    end
+    for _, t in ipairs(src.trainers) do add(t.npc) end
+    if #list > 0 then return list, "trainer" end
+    each(A.VendorSales, function(v) add(A.NPCs and A.NPCs[v.npcID]) end)
+    if #list > 0 then return list, "vendor" end
+    each(A.QuestRewards, function(v)
+        local q = A.Quests and A.Quests[v.questID]
+        for _, s in ipairs(q and q.starters or {}) do
+            if s.type == "NPC" then add(A.NPCs and A.NPCs[s.entityID]) end
+        end
+    end)
+    if #list > 0 then return list, "quest" end
+    -- a world drop falls anywhere: no single creature is worth a pin
+    if src.type ~= "world" then
+        each(A.NPCDrops, function(v) add(A.NPCs and A.NPCs[v.npcID], v.dropRate or 0) end)
+    end
+    return list, "drop"
+end
+
+-- position on the continent, to compare places of different zones
+local function WorldPos(map, x, y)
+    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if ok and cont and pos then return cont, pos.x, pos.y end
+end
+
+-- the nearest place (same continent first); for drops, the best drop rate
+local function BestPlace(list, kind)
+    local pc, px, py
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local ok, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if ok and pos and not (issecretvalue and issecretvalue(pos.x)) and pos.x then pc, px, py = WorldPos(map, pos.x, pos.y) end
+    local best, bd
+    for _, p in ipairs(list) do
+        local d = math.huge
+        if pc then
+            local c, x, y = WorldPos(p.map, p.x, p.y)
+            if c == pc then d = (x - px) ^ 2 + (y - py) ^ 2 end
+        end
+        if not best or (kind == "drop" and p.rate > best.rate)
+            or ((kind ~= "drop" or p.rate == best.rate) and d < bd) then best, bd = p, d end
+    end
+    return best
+end
+
+-- Ctrl-click on a recipe this character has not learned: the game's map pin on
+-- the place to get it, followed by the on-screen marker, and the map opened there
+function CB.PinRecipe(rec)
+    local T = ns.UI.T
+    local function say(msg) print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg) end
+    local name = CB.ColorName(rec.out)
+    if CB.KnownHere(rec) then say(T.PIN_KNOWN:format(name)) return end
+    local list, kind = RecipePlaces(rec)
+    local p = BestPlace(list, kind)
+    if not p then
+        -- no coordinates: at least what the book says of its source
+        local src = CB.RecipeSource(rec)
+        say(T.PIN_NONE:format(name) .. (src and src.summary and src.summary ~= "" and (" " .. src.summary) or ""))
+        return
+    end
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(p.map)
+    local where = string.format("%s, %s (%.1f, %.1f)", p.name, info and info.name or "?", p.x * 100, p.y * 100)
+    local can = UiMapPoint and C_Map.SetUserWaypoint
+        and not (C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(p.map))
+    if not (can and pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p.map, p.x, p.y))) then
+        say(T.PIN_FAIL:format(name, where))
+        return
+    end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+    say(T.PIN_SET:format(name, T["PIN_" .. kind], where))
+    if OpenWorldMap and not InCombatLockdown() then pcall(OpenWorldMap, p.map) end
 end
 
 --------------------------------------------------------------------------------

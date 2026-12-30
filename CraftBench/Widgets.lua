@@ -218,6 +218,7 @@ local function ItemTip(owner, id)
         else GameTooltip:SetItemByID(self.itemID) end
         local en = CB.EnName(self.itemID)
         if en and en ~= CB.Name(self.itemID) then GameTooltip:AddLine(en, 0.6, 0.6, 0.6) end
+        if self.chatRecipe and not CB.KnownHere((self.chatRecipe())) then GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -235,6 +236,7 @@ local function IconButton(parent, size)
     ItemTip(b)
     -- shift-click: link in chat; on a recipe (chatRecipe = function returning
     -- rec, qty, set after SetItem) Ctrl+Shift-click sends it with its materials
+    -- and Ctrl-click pins on the map where it is learned
     b:SetScript("OnClick", function(self)
         if self.chatRecipe then CB.RecipeClick(self.chatRecipe()) else CB.InsertLink(self.itemID) end
     end)

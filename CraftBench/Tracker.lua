@@ -52,7 +52,9 @@ local function TrackerSuggest()
         if h then
             r.icon:SetItem(h.recipe.out)
             r.name:SetText(CB.ColorName(h.recipe.out) .. "  |cff9d9d9d" .. (CB.PROF_NAMES[h.recipe.prof] or "") .. " " .. h.recipe.skill .. "|r")
-            r:SetScript("OnClick", function() TrackerAdd(h.recipe) end)
+            r:SetScript("OnClick", function()
+                if IsControlKeyDown() and not IsShiftKeyDown() then CB.PinRecipe(h.recipe) else TrackerAdd(h.recipe) end
+            end)
             r:Show()
         else
             r:Hide()

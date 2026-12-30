@@ -80,6 +80,7 @@ local function RecipeSourceTip(owner, rec)
         end
         if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(pid) end
     end
+    if not CB.KnownHere(rec) then GameTooltip:AddLine(" "); GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
     GameTooltip:Show()
 end
 

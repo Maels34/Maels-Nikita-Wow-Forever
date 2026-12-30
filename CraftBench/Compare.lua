@@ -153,6 +153,7 @@ local function RenderCompare()
         b.qty:SetScript("OnEnterPressed", setOwn)
         b.qty:SetScript("OnEditFocusLost", setOwn)
         b.icon:SetItem(rec.out)
+        b.icon.chatRecipe = function() return rec, qty end
         b.name:SetText(CB.ColorName(rec.out))
         local en = CB.EnName(rec.out)
         local who = CB.KnownBy(rec.id)

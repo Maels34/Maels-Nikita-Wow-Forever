@@ -49,6 +49,7 @@ local suggRows, suggSel, suggHits = {}, 0, {}
 local function ChooseSuggestion(i)
     local hit = suggHits[i]
     if not hit then return end
+    if IsControlKeyDown() and not IsShiftKeyDown() then CB.PinRecipe(hit.recipe) return end
     if page == 2 then if not InCmp(hit.recipe.id) then ToggleCmp(hit.recipe.id) end else AddToList(hit.recipe.id) end
     search:SetText("")
     search:ClearFocus()
