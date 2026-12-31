@@ -876,6 +876,27 @@ function CB.MissingRecipes(prof)
     if read then return out end
 end
 
+-- the same for the crafting list, whatever the profession: its recipes and those of
+-- the materials it has crafted. Second result: the professions of this character
+-- whose recipes were never read (nothing can be said of theirs), as a set.
+function CB.MissingInList()
+    local db = CraftBenchDB
+    local out, unread, seen, entries = {}, {}, {}, {}
+    for _, e in ipairs(db.list) do if not e.ex then entries[#entries + 1] = e end end
+    local function walk(node)
+        local rec = node.recipe
+        if rec and not seen[rec.id] then
+            seen[rec.id] = true
+            local known = CB.KnownHere(rec)
+            if known == nil and CB.Skill(rec.prof) then unread[rec.prof] = true
+            elseif not known then out[#out + 1] = rec end
+        end
+        for _, kid in ipairs(node.kids) do walk(kid) end
+    end
+    for _, root in ipairs(CB.Plan(entries, db.useInv).roots) do walk(root) end
+    return out, unread, #entries
+end
+
 function CB.Preload(prof)
     for _, r in ipairs(CB.byProf[prof] or {}) do
         CB.Name(r.out)

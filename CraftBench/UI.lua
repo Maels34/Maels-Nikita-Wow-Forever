@@ -327,7 +327,8 @@ local function RenderInventory()
 end
 
 --------------------------------------------------------------------------------
--- Page 4: the recipes of the selected profession this character has not learned
+-- Page 4: the recipes this character has not learned, of the crafting list
+-- (default) or of the whole selected profession (db.missAll)
 --------------------------------------------------------------------------------
 
 local miss = { rows = {}, list = {}, source = "all", mySkill = false }
@@ -399,8 +400,11 @@ local function PaintMissing()
             r.icon.chatRecipe = function() return rec, rec.min end
             r.name:SetText(CB.ColorName(rec.out))
             local en = CB.EnName(rec.out)
-            r.en:SetText(en and en ~= CB.Name(rec.out) and en or "")
-            local ok = (miss.skill or 0) >= rec.skill
+            en = en and en ~= CB.Name(rec.out) and en or ""
+            -- the list mixes professions: say which
+            if not db.missAll then en = (CB.PROF_NAMES[rec.prof] or "?") .. (en ~= "" and (" · " .. en) or "") end
+            r.en:SetText(en)
+            local ok = (CB.Skill(rec.prof) or 0) >= rec.skill
             r.skill:SetText((ok and "|cff5fe04a" or "|cffff5b3a") .. rec.skill .. "|r")
             local kind, detail, pattern = CB.SourceBrief(rec)
             r.src:SetText(kind and (U.SRC_TYPES[kind] or kind) or T.MISS_OTHER)
@@ -410,6 +414,8 @@ local function PaintMissing()
             local price = pattern and CB.AuctionPrice(pattern)
             r.price:SetText(price and Money(price) or "|cff7f7f7f-|r")
             r.buy:SetShown(pattern ~= nil and CB.HasBuyList())
+            -- nothing to add from the list itself, nor for an enchant
+            r.add:SetShown(db.missAll and not rec.spell or false)
         end
     end
 end
@@ -420,8 +426,17 @@ local function BuildMissing(p)
     box:SetSize(976, 520)
     miss.head = Header(box, "")
     miss.head:SetPoint("TOPLEFT", 12, -10)
+    miss.mode = Btn(box, "", 160, 22)
+    miss.mode:SetPoint("LEFT", miss.head, "RIGHT", 12, 0)
+    miss.mode:SetScript("OnClick", function() db.missAll = not db.missAll or nil; miss.top = true; CB.Changed() end)
+    miss.mode:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MISS_MODE_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    miss.mode:HookScript("OnLeave", function() GameTooltip:Hide() end)
     miss.count = Text(box, "GameFontDisableSmall")
-    miss.count:SetPoint("LEFT", miss.head, "RIGHT", 12, 0)
+    miss.count:SetPoint("LEFT", miss.mode, "RIGHT", 10, 0)
+    miss.unread = Text(box, "GameFontDisableSmall")
+    miss.unread:SetPoint("BOTTOMLEFT", 12, 5)
     miss.from = Btn(box, "", 150, 22)
     miss.from:SetPoint("TOPRIGHT", -12, -7)
     miss.from:SetScript("OnClick", function(self)
@@ -468,16 +483,22 @@ end
 
 local function RenderMissing()
     local name = CB.PROF_NAMES[db.prof] or "?"
-    local all = CB.MissingRecipes(db.prof)
-    miss.skill = CB.Skill(db.prof)
-    miss.head:SetText(T.MISS_HEAD:format(name))
-    miss.count:SetText(all and T.MISS_COUNT:format(#all, #(CB.byProf[db.prof] or {})) or "")
+    local skill = CB.Skill(db.prof)
+    local all, unread, size
+    if db.missAll then all = CB.MissingRecipes(db.prof) else all, unread, size = CB.MissingInList() end
+    miss.head:SetText(T.MISS_HEAD)
+    miss.mode:SetText(db.missAll and T.MISS_MODE_ALL:format(name) or T.MISS_MODE_LIST)
+    miss.count:SetText(not all and "" or db.missAll and T.MISS_COUNT:format(#all, #(CB.byProf[db.prof] or {})) or T.MISS_COUNT_LIST:format(#all))
+    local profs = {}
+    for prof in pairs(unread or {}) do profs[#profs + 1] = CB.PROF_NAMES[prof] or "?" end
+    table.sort(profs)
+    miss.unread:SetText(#profs > 0 and T.MISS_LIST_UNREAD:format(table.concat(profs, ", ")) or "")
     miss.from:SetText(miss.source == "all" and T.MISS_ALL or miss.source == "other" and T.MISS_OTHER or U.SRC_TYPES[miss.source])
     miss.check:SetChecked(miss.mySkill)
     local f = CB.Norm(miss.filter:GetText())
     local list = {}
     for _, rec in ipairs(all or {}) do
-        local ok = not miss.mySkill or (miss.skill or 0) >= rec.skill
+        local ok = not miss.mySkill or (CB.Skill(rec.prof) or 0) >= rec.skill
         if ok and miss.source ~= "all" then
             local kind = CB.SourceBrief(rec)
             local known = false
@@ -490,7 +511,12 @@ local function RenderMissing()
         if ok then list[#list + 1] = rec end
     end
     miss.list = list
-    miss.note:SetText(not all and (miss.skill and T.MISS_UNREAD or T.MISS_NOT_YOURS):format(name) or #list == 0 and T.MISS_EMPTY or "")
+    local note = ""
+    if not all then note = (skill and T.MISS_UNREAD or T.MISS_NOT_YOURS):format(name)
+    elseif size == 0 then note = T.MISS_LIST_EMPTY
+    elseif size and #all == 0 then note = #profs == 0 and T.MISS_LIST_OK or ""
+    elseif #list == 0 then note = T.MISS_EMPTY end
+    miss.note:SetText(note)
     miss.scroll.child:SetHeight(math.max(10, #list * MISS_ROW))
     if miss.top or miss.prof ~= db.prof then miss.top, miss.prof = nil, db.prof; miss.scroll:SetVerticalScroll(0) end
     PaintMissing()
@@ -720,7 +746,8 @@ function CB.Refresh()
     if CB.RefreshTracker then CB.RefreshTracker() end
     if not (frame and frame:IsShown()) then return end
     CB.ResetMemo()
-    local lacking = CB.MissingRecipes(db.prof)
+    local lacking
+    if db.missAll then lacking = CB.MissingRecipes(db.prof) else lacking = CB.MissingInList() end
     lacking = lacking and #lacking or 0
     local tabs = { T.TAB_BENCH .. " (" .. #U.BenchList() .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV,
         T.TAB_MISS .. (lacking > 0 and (" (" .. lacking .. ")") or "") }
