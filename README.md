@@ -10,7 +10,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Shows the % of a level each tracked quest gives |
-| [Forever - Shopping List](#forever---shopping-list) | 1.2.3 | Shopping lists inside the Auction House: buy from the list, max price, recurring lists |
+| [Forever - Shopping List](#forever---shopping-list) | 1.3.0 | Shopping lists inside the Auction House: buy from the list, max price, recurring lists |
 | [Strip Gear](#strip-gear) | 1.0.4 | One button to take off all your gear and put it back on |
 | [Which Addon?](#which-addon) | 1.1.0 | Hover any UI element to see which addon owns it |
 
@@ -80,7 +80,7 @@ Shopping lists in a tab of the Auction House window. Works with Blizzard's Aucti
 - Purchases count down by themselves, from any Auction House window.
 - Recurring lists (raid supplies…): they keep their items, start again in one click, and count how many times they were bought in full.
 - Drag an item onto another list to move it, with Ctrl to copy it. Export and import a list as text.
-- Folder: `ShoppingListAH`. No command: open the Auction House. Auctionator is optional (prices).
+- Folder: `ForeverShoppingList`. Coming from 1.2 (folder `ShoppingListAH`): log in once with both folders to bring your lists over, then delete the old one. No command: open the Auction House. Auctionator is optional (prices).
 
 ## Strip Gear
 

@@ -90,8 +90,13 @@ local db
 local function newList(name) return { name = name, items = {} } end
 
 function ns.LoadDB()
-    if type(ShoppingListAHDB) ~= "table" then ShoppingListAHDB = {} end
-    db = ShoppingListAHDB
+    -- The addon was called ShoppingListAH up to 1.2.3: its lists are taken over
+    -- once, when that folder is still there to load them.
+    if type(ForeverShoppingListDB) ~= "table" then
+        local old = rawget(_G, "ShoppingListAHDB")
+        ForeverShoppingListDB = type(old) == "table" and CopyTable(old) or {}
+    end
+    db = ForeverShoppingListDB
     db.lists = type(db.lists) == "table" and db.lists or {}
     db.prices = type(db.prices) == "table" and db.prices or {}
     if #db.lists == 0 then db.lists[1] = newList(T.FIRST_LIST) end
@@ -494,11 +499,12 @@ end
 -- For other addons (Craft Bench's on-screen list sends its materials here)
 --------------------------------------------------------------------------------
 
-ShoppingListAH = {}
+ForeverShoppingList = {}
+ShoppingListAH = ForeverShoppingList   -- its former name, which Craft Bench 1.18 calls
 
 -- Sets what is left to buy of an item in the current list to qty (sending it
 -- twice doesn't double it). Returns the list's name, or nil when it can't.
-function ShoppingListAH.Add(id, qty)
+function ForeverShoppingList.Add(id, qty)
     if not db or not ns.Add(id, qty, nil, true) then return nil end
     return ns.List().name
 end

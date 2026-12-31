@@ -10,7 +10,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Affiche le % de niveau rapporté par chaque quête suivie |
-| [Forever - Shopping List](#forever---shopping-list) | 1.2.3 | Des listes d'achat dans l'hôtel des ventes : achat depuis la liste, prix max, listes récurrentes |
+| [Forever - Shopping List](#forever---shopping-list) | 1.3.0 | Des listes d'achat dans l'hôtel des ventes : achat depuis la liste, prix max, listes récurrentes |
 | [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.4 | Un bouton pour retirer tout son équipement et le remettre |
 | [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
 
@@ -80,7 +80,7 @@ Des listes d'achat dans un onglet de la fenêtre de l'hôtel des ventes. Fonctio
 - Les achats se décomptent tout seuls, quelle que soit la fenêtre d'hôtel des ventes utilisée.
 - Listes récurrentes (consommables de raid…) : elles gardent leurs objets, se relancent en un clic, et comptent combien de fois elles ont été achetées en entier.
 - Glissez un objet sur une autre liste pour le déplacer, avec Ctrl pour le copier. Export et import d'une liste en texte.
-- Dossier : `ShoppingListAH`. Pas de commande : ouvrez l'hôtel des ventes. Auctionator est facultatif (prix).
+- Dossier : `ForeverShoppingList`. Depuis la 1.2 (dossier `ShoppingListAH`) : connectez-vous une fois avec les deux dossiers pour reprendre vos listes, puis supprimez l'ancien. Pas de commande : ouvrez l'hôtel des ventes. Auctionator est facultatif (prix).
 
 ## Tout déséquiper (Strip Gear)
 

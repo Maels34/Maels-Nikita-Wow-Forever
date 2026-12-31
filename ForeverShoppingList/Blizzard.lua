@@ -214,20 +214,20 @@ local function makeList(parent)
         }
         if again then entries[#entries + 1] = { T.RESET_RUNS, function() ns.ResetRuns(i) end } end
         entries[#entries + 1] = { T.DELETE, function()
-            StaticPopup_Show("SHOPPINGLISTAH_DELETE", ns.Lists()[i].name, nil, i)
+            StaticPopup_Show("FOREVERSHOPPINGLIST_DELETE", ns.Lists()[i].name, nil, i)
         end }
         menu(self, ns.Lists()[i].name, entries)
     end)
     return r
 end
 
-StaticPopupDialogs.SHOPPINGLISTAH_DELETE = {
+StaticPopupDialogs.FOREVERSHOPPINGLIST_DELETE = {
     text = T.DELETE_ASK, button1 = YES, button2 = NO,
     timeout = 0, whileDead = true, hideOnEscape = true,
     OnAccept = function(_, i) ns.DeleteList(i) end,
 }
 
-StaticPopupDialogs.SHOPPINGLISTAH_CLEAR = {
+StaticPopupDialogs.FOREVERSHOPPINGLIST_CLEAR = {
     text = T.CLEAR_ASK, button1 = YES, button2 = NO,
     timeout = 0, whileDead = true, hideOnEscape = true,
     OnAccept = function() ns.ClearAll() end,
@@ -400,7 +400,7 @@ local function build()
     local box = CreateFrame("EditBox", nil, page, "SearchBoxTemplate")
     box:SetHeight(22)
     box:SetPoint("TOPLEFT", 74, -10)
-    page.empty = button(page, T.CLEAR_ALL, function() StaticPopup_Show("SHOPPINGLISTAH_CLEAR", ns.List().name) end)
+    page.empty = button(page, T.CLEAR_ALL, function() StaticPopup_Show("FOREVERSHOPPINGLIST_CLEAR", ns.List().name) end)
     page.empty:SetPoint("TOPRIGHT", -6, -10)
     box:SetPoint("RIGHT", page.empty, "LEFT", -8, 0)
     if box.Instructions then box.Instructions:SetText(T.ADD_HINT) end

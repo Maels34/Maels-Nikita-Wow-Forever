@@ -7,7 +7,7 @@ local T = ns.T
 local made = {}
 
 local function build(daylight)
-    local f = CreateFrame("Frame", daylight and "ShoppingListAHDialogDUI" or "ShoppingListAHDialog", UIParent,
+    local f = CreateFrame("Frame", daylight and "ForeverShoppingListDialogDUI" or "ForeverShoppingListDialog", UIParent,
         not daylight and "BasicFrameTemplateWithInset" or nil)
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
