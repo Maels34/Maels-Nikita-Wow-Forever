@@ -1,4 +1,4 @@
--- Shopping List, by Maels Nikita
+-- Forever - Shopping List, by Maels Nikita
 -- The addon's words: French on frFR clients, English elsewhere.
 
 local _, ns = ...
@@ -6,7 +6,7 @@ local _, ns = ...
 ns.FR = GetLocale() == "frFR"
 
 ns.T = ns.FR and {
-    TITLE = "Liste d'achat",
+    TITLE = "Forever - Shopping List",
     TAB = "Liste",
     MY_LISTS = "Mes listes",
     TOOLS = "Outils",
@@ -101,7 +101,7 @@ ns.T = ns.FR and {
     OK = "Valider",
     CLOSE = "Fermer",
 } or {
-    TITLE = "Shopping List",
+    TITLE = "Forever - Shopping List",
     TAB = "List",
     MY_LISTS = "My lists",
     TOOLS = "Tools",

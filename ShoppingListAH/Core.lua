@@ -1,5 +1,5 @@
 --------------------------------------------------------------------------------
--- Shopping List, by Maels Nikita
+-- Forever - Shopping List, by Maels Nikita
 --
 -- Named shopping lists inside the Auction House window, for WoW Forever.
 --   Core.lua      the lists (saved account-wide), money and text formats

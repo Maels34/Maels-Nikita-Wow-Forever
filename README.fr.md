@@ -10,7 +10,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Affiche le % de niveau rapporté par chaque quête suivie |
-| [Liste d'achat (Shopping List)](#liste-dachat-shopping-list) | 1.2.2 | Des listes d'achat dans l'hôtel des ventes : achat depuis la liste, prix max, listes récurrentes |
+| [Forever - Shopping List](#forever---shopping-list) | 1.2.3 | Des listes d'achat dans l'hôtel des ventes : achat depuis la liste, prix max, listes récurrentes |
 | [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.4 | Un bouton pour retirer tout son équipement et le remettre |
 | [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
 
@@ -69,7 +69,7 @@ Mesure les distances sur la carte du monde, entre deux points ou le long d'un tr
 
 Affiche le pourcentage de niveau que rapporte chaque quête suivie, en cours ou prête à être rendue, et ajoute des boutons de suivi rapide au journal de quêtes. Fonctionne avec le suivi et le journal de Blizzard, ou ceux de DaylightUI. Dans la fenêtre des PNJ de DaylightUI, les quêtes proposées l'affichent aussi (Questie recommandé). Avec Questie, les quêtes dans les infobulles de ses icônes sur la carte aussi.
 
-## Liste d'achat (Shopping List)
+## Forever - Shopping List
 
 Des listes d'achat dans un onglet de la fenêtre de l'hôtel des ventes. Fonctionne avec l'hôtel des ventes de Blizzard et celui de DaylightUI, où l'onglet se place à gauche d'« Acheter ».
 
