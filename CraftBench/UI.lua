@@ -1,5 +1,5 @@
 --------------------------------------------------------------------------------
--- Craft Bench — main window (search, tabs, page 3: inventory & prices), minimap button, profession-window button, slash.
+-- Craft Bench — main window (search, tabs, page 3: inventory & prices, page 4: missing recipes), minimap button, profession-window button, slash.
 --------------------------------------------------------------------------------
 local ADDON, ns = ...
 local CB = ns.CB
@@ -19,7 +19,7 @@ local frame
 local page = 1
 local W, H = 1000, 640
 local SIDE_W = 180 -- dark skin: width of the side menu (GatherMate style)
-local navs = {} -- dark skin: its three page buttons
+local navs = {} -- dark skin: its page buttons
 
 --------------------------------------------------------------------------------
 -- Window
@@ -327,6 +327,176 @@ local function RenderInventory()
 end
 
 --------------------------------------------------------------------------------
+-- Page 4: the recipes of the selected profession this character has not learned
+--------------------------------------------------------------------------------
+
+local miss = { rows = {}, list = {}, source = "all", mySkill = false }
+local MISS_ROW, MISS_VIEW = 32, 440
+local MISS_SOURCES = { "trainer", "vendor", "drop", "world", "quest" }
+
+local function MakeMissRow(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(940, MISS_ROW - 2)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.icon = IconButton(r, 24)
+    r.icon:SetPoint("LEFT", 4, 0)
+    r.name = Text(r, "GameFontHighlight")
+    r.name:SetPoint("TOPLEFT", 34, -2); r.name:SetWidth(270)
+    r.en = Text(r, "GameFontDisableSmall")
+    r.en:SetPoint("BOTTOMLEFT", 34, 2); r.en:SetWidth(270)
+    -- over the name: where to learn it, and the clicks of any recipe
+    r.hover = CreateFrame("Button", nil, r)
+    r.hover:SetPoint("TOPLEFT", 32, 0); r.hover:SetSize(274, MISS_ROW - 2)
+    r.hover:SetScript("OnEnter", function(self) if r.rec then U.RecipeSourceTip(self, r.rec) end end)
+    r.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.hover:SetScript("OnClick", function() if r.rec then CB.RecipeClick(r.rec, r.rec.min) end end)
+    r.skill = Text(r, "GameFontHighlight", "RIGHT")
+    r.skill:SetPoint("LEFT", 310, 0); r.skill:SetWidth(44)
+    r.src = Text(r, "GameFontHighlightSmall")
+    r.src:SetPoint("TOPLEFT", 370, -3); r.src:SetWidth(210)
+    r.who = Text(r, "GameFontDisableSmall")
+    r.who:SetPoint("BOTTOMLEFT", 370, 3); r.who:SetWidth(210)
+    r.price = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.price:SetPoint("LEFT", 584, 0); r.price:SetWidth(110)
+    local function button(label, w, tip, fn)
+        local b = Btn(r, label, w, 22)
+        b:SetScript("OnClick", function() if r.rec then fn(r) end end)
+        b:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(tip, 1, 1, 1, true); GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        return b
+    end
+    r.add = button(T.PW_BENCH, 80, T.TO_BENCH, function(x) AddToList(x.rec.id) end)
+    r.add:SetPoint("RIGHT", -4, 0)
+    r.map = button(T.MISS_MAP, 60, T.MISS_MAP_TIP, function(x) CB.PinRecipe(x.rec) end)
+    r.map:SetPoint("RIGHT", r.add, "LEFT", -4, 0)
+    r.buy = button(T.BUY_ALL, 78, T.MISS_BUY_TIP, function(x) CB.SendToBuyList({ { x.pattern, 1 } }) end)
+    r.buy:SetPoint("RIGHT", r.map, "LEFT", -4, 0)
+    return r
+end
+
+-- Only the rows in view exist (a profession can miss hundreds of recipes): they
+-- are filled again as the list scrolls.
+local function PaintMissing()
+    local child = miss.scroll.child
+    local first = math.floor((miss.scroll:GetVerticalScroll() or 0) / MISS_ROW)
+    for i = 1, math.ceil(MISS_VIEW / MISS_ROW) + 1 do
+        local rec = miss.list[first + i]
+        local r = miss.rows[i]
+        if rec and not r then r = MakeMissRow(child); miss.rows[i] = r end
+        if r then
+            r:SetShown(rec ~= nil)
+            r.rec = rec
+        end
+        if rec then
+            local n = first + i
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -(n - 1) * MISS_ROW)
+            r.bg:SetColorTexture(1, 0.85, 0.5, n % 2 == 0 and 0.05 or 0)
+            r.icon:SetItem(rec.out)
+            r.icon.chatRecipe = function() return rec, rec.min end
+            r.name:SetText(CB.ColorName(rec.out))
+            local en = CB.EnName(rec.out)
+            r.en:SetText(en and en ~= CB.Name(rec.out) and en or "")
+            local ok = (miss.skill or 0) >= rec.skill
+            r.skill:SetText((ok and "|cff5fe04a" or "|cffff5b3a") .. rec.skill .. "|r")
+            local kind, detail, pattern = CB.SourceBrief(rec)
+            r.src:SetText(kind and (U.SRC_TYPES[kind] or kind) or T.MISS_OTHER)
+            local alts = CB.KnownBy(rec.id)
+            r.who:SetText(#alts > 0 and ("|cff5fe04a" .. T.ST_ALT:format(table.concat(alts, ", ")) .. "|r") or detail or "")
+            r.pattern = pattern
+            local price = pattern and CB.AuctionPrice(pattern)
+            r.price:SetText(price and Money(price) or "|cff7f7f7f-|r")
+            r.buy:SetShown(pattern ~= nil and CB.HasBuyList())
+        end
+    end
+end
+
+local function BuildMissing(p)
+    local box = Panel(p)
+    box:SetPoint("TOPLEFT", 6, -4)
+    box:SetSize(976, 520)
+    miss.head = Header(box, "")
+    miss.head:SetPoint("TOPLEFT", 12, -10)
+    miss.count = Text(box, "GameFontDisableSmall")
+    miss.count:SetPoint("LEFT", miss.head, "RIGHT", 12, 0)
+    miss.from = Btn(box, "", 150, 22)
+    miss.from:SetPoint("TOPRIGHT", -12, -7)
+    miss.from:SetScript("OnClick", function(self)
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+        MenuUtil.CreateContextMenu(self, function(_, root)
+            local function add(key, label)
+                root:CreateRadio(label, function() return miss.source == key end, function() miss.source = key; miss.top = true; CB.Changed() end)
+            end
+            add("all", T.MISS_ALL)
+            for _, k in ipairs(MISS_SOURCES) do add(k, U.SRC_TYPES[k]) end
+            add("other", T.MISS_OTHER)
+        end)
+    end)
+    miss.filter = CreateFrame("EditBox", nil, box, "SearchBoxTemplate")
+    miss.filter:SetSize(140, 20)
+    miss.filter:SetPoint("RIGHT", miss.from, "LEFT", -12, 0)
+    miss.filter:SetAutoFocus(false)
+    if miss.filter.Instructions then miss.filter.Instructions:SetText(T.FILTER) end
+    miss.filter:HookScript("OnTextChanged", function(_, user) if user then miss.top = true end; CB.Changed() end)
+    miss.check = CreateFrame("CheckButton", nil, box, "UICheckButtonTemplate")
+    miss.check:SetSize(24, 24)
+    miss.check:SetPoint("RIGHT", miss.filter, "LEFT", -100, 0)
+    miss.check.label = Text(miss.check, "GameFontHighlightSmall")
+    miss.check.label:SetPoint("LEFT", miss.check, "RIGHT", 2, 0)
+    miss.check.label:SetText(T.MISS_SKILL)
+    miss.check:SetScript("OnClick", function(self) miss.mySkill = self:GetChecked() and true or false; miss.top = true; CB.Changed() end)
+    miss.check:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MISS_SKILL_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    miss.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local function col(label, x, w, justify)
+        local t = Text(box, "GameFontNormalSmall", justify)
+        t:SetPoint("TOPLEFT", 8 + x, -40); t:SetWidth(w); t:SetText(label)
+    end
+    col(T.MISS_NAME, 34, 270); col(T.MISS_LEVEL, 304, 50, "RIGHT"); col(T.MISS_SRC, 370, 210); col(T.MISS_PRICE, 584, 110, "RIGHT")
+    miss.scroll = Scroll(box, 940, MISS_VIEW)
+    miss.scroll:SetPoint("TOPLEFT", 8, -60)
+    miss.scroll:HookScript("OnVerticalScroll", function() PaintMissing() end)
+    miss.note = Text(box, "GameFontHighlight", "CENTER")
+    miss.note:SetPoint("TOP", 0, -200)
+    miss.note:SetWidth(600)
+    miss.note:SetWordWrap(true)
+end
+
+local function RenderMissing()
+    local name = CB.PROF_NAMES[db.prof] or "?"
+    local all = CB.MissingRecipes(db.prof)
+    miss.skill = CB.Skill(db.prof)
+    miss.head:SetText(T.MISS_HEAD:format(name))
+    miss.count:SetText(all and T.MISS_COUNT:format(#all, #(CB.byProf[db.prof] or {})) or "")
+    miss.from:SetText(miss.source == "all" and T.MISS_ALL or miss.source == "other" and T.MISS_OTHER or U.SRC_TYPES[miss.source])
+    miss.check:SetChecked(miss.mySkill)
+    local f = CB.Norm(miss.filter:GetText())
+    local list = {}
+    for _, rec in ipairs(all or {}) do
+        local ok = not miss.mySkill or (miss.skill or 0) >= rec.skill
+        if ok and miss.source ~= "all" then
+            local kind = CB.SourceBrief(rec)
+            local known = false
+            for _, k in ipairs(MISS_SOURCES) do if k == kind then known = true end end
+            if miss.source == "other" then ok = not known else ok = kind == miss.source end
+        end
+        if ok and f ~= "" then
+            ok = CB.Norm(CB.Name(rec.out)):find(f, 1, true) or CB.Norm(CB.EnName(rec.out) or ""):find(f, 1, true)
+        end
+        if ok then list[#list + 1] = rec end
+    end
+    miss.list = list
+    miss.note:SetText(not all and (miss.skill and T.MISS_UNREAD or T.MISS_NOT_YOURS):format(name) or #list == 0 and T.MISS_EMPTY or "")
+    miss.scroll.child:SetHeight(math.max(10, #list * MISS_ROW))
+    if miss.top or miss.prof ~= db.prof then miss.top, miss.prof = nil, db.prof; miss.scroll:SetVerticalScroll(0) end
+    PaintMissing()
+end
+
+--------------------------------------------------------------------------------
 -- Frame + tabs
 --------------------------------------------------------------------------------
 
@@ -366,7 +536,7 @@ local function Build()
     atrNote = Text(frame, "GameFontDisableSmall", "RIGHT")
     atrNote:SetPoint("TOPRIGHT", -16, -38)
 
-    for i = 1, 3 do
+    for i = 1, 4 do
         local pg = CreateFrame("Frame", nil, frame)
         pg:SetPoint("TOPLEFT", 10, -66)
         pg:SetPoint("BOTTOMRIGHT", -10, 30)
@@ -375,9 +545,10 @@ local function Build()
     BuildBench(pages[1])
     BuildCompare(pages[2])
     BuildInventory(pages[3])
+    BuildMissing(pages[4])
 
-    local labels = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV }
-    for i = 1, 3 do
+    local labels = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV, T.TAB_MISS }
+    for i = 1, 4 do
         local tab = CreateFrame("Button", "CraftBenchFrameTab" .. i, frame, "PanelTabButtonTemplate")
         tab:SetID(i)
         tab:SetText(labels[i])
@@ -387,10 +558,10 @@ local function Build()
         skinned.tabs[i] = tab
         if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
     end
-    PanelTemplates_SetNumTabs(frame, 3)
+    PanelTemplates_SetNumTabs(frame, 4)
 
     -- dark chrome (GatherMate's look): own background, an accent line across the
-    -- top and a side menu with the addon's name and the three pages; the game's
+    -- top and a side menu with the addon's name and the pages; the game's
     -- frame art and bottom tabs are hidden, the content moves right by SIDE_W
     local chrome = CreateFrame("Frame", nil, frame)
     chrome:SetAllPoints()
@@ -422,8 +593,8 @@ local function Build()
     local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
     name2:SetText(T.SIDE_NAME2 .. (version and ("  |cff9a9ca8v" .. version .. "|r") or ""))
     name2:SetTextColor(DARK.accentB[1], DARK.accentB[2], DARK.accentB[3])
-    local icons = { "Interface\\Icons\\INV_Hammer_20", "Interface\\Icons\\INV_Misc_Spyglass_03", "Interface\\Icons\\INV_Misc_Bag_08" }
-    for i = 1, 3 do
+    local icons = { "Interface\\Icons\\INV_Hammer_20", "Interface\\Icons\\INV_Misc_Spyglass_03", "Interface\\Icons\\INV_Misc_Bag_08", "Interface\\Icons\\INV_Scroll_03" }
+    for i = 1, 4 do
         local b = CreateFrame("Button", nil, side)
         b:SetSize(SIDE_W - 24, 32)
         b:SetPoint("TOPLEFT", 12, -74 - (i - 1) * 36)
@@ -549,19 +720,22 @@ function CB.Refresh()
     if CB.RefreshTracker then CB.RefreshTracker() end
     if not (frame and frame:IsShown()) then return end
     CB.ResetMemo()
-    local tabs = { T.TAB_BENCH .. " (" .. #U.BenchList() .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV }
-    for i = 1, 3 do
+    local lacking = CB.MissingRecipes(db.prof)
+    lacking = lacking and #lacking or 0
+    local tabs = { T.TAB_BENCH .. " (" .. #U.BenchList() .. ")", T.TAB_CMP .. " (" .. #db.cmp .. ")", T.TAB_INV,
+        T.TAB_MISS .. (lacking > 0 and (" (" .. lacking .. ")") or "") }
+    for i = 1, 4 do
         local tab = _G["CraftBenchFrameTab" .. i]
         tab:SetText(tabs[i])
         if PanelTemplates_TabResize then PanelTemplates_TabResize(tab, 0) end
     end
-    local labels, counts = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV }, { #U.BenchList(), #db.cmp }
+    local labels, counts = { T.TAB_BENCH, T.TAB_CMP, T.TAB_INV, T.TAB_MISS }, { #U.BenchList(), #db.cmp, 0, lacking }
     for i, b in ipairs(navs) do
         b.text:SetText(labels[i])
         b.count:SetText(counts[i] and counts[i] > 0 and counts[i] or "")
     end
     atrNote:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
-    if page == 1 then RenderBench() elseif page == 2 then RenderCompare() else RenderInventory() end
+    if page == 1 then RenderBench() elseif page == 2 then RenderCompare() elseif page == 3 then RenderInventory() else RenderMissing() end
 end
 
 function CraftBench_Toggle()

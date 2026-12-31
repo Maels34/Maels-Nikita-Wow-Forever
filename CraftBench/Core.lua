@@ -156,6 +156,7 @@ function CB.LoadRecipes()
     end
     for _, list in pairs(CB.byProf) do table.sort(list, function(a, b) return a.skill < b.skill end) end
     CB.loaded = true
+    CB.CleanKnown()
     return true
 end
 
@@ -475,17 +476,63 @@ function CB.ScanSkills()
     c.skills = skills
 end
 
+-- The profession (id) whose recipes the game shows, when they are this character's
+-- own; nil for a chat link, the guild's list, a guild member's recipes, an NPC's,
+-- and while the game is still switching from one to the other.
+local function OwnProfession()
+    local TS = C_TradeSkillUI
+    if not TS then return nil end
+    local function ask(name)
+        if type(TS[name]) ~= "function" then return nil end
+        local ok, v = pcall(TS[name])
+        return ok and v or nil
+    end
+    for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting", "IsDataSourceChanging" }) do
+        if ask(name) then return nil end
+    end
+    if TS.IsTradeSkillReady and not ask("IsTradeSkillReady") then return nil end
+    local info = ask("GetBaseProfessionInfo")
+    if type(info) ~= "table" then return nil end
+    local prof = CB.PROF_NAMES[info.professionID or 0] and info.professionID or info.parentProfessionID
+    local c = Me()
+    return prof and c.skills and c.skills[prof] and prof or nil
+end
+
 function CB.ScanKnownRecipes()
-    local T = C_TradeSkillUI
-    if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo) then return end
-    if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then return end
+    local TS = C_TradeSkillUI
+    if not (TS and TS.GetAllRecipeIDs and TS.GetRecipeInfo) then return end
+    CB.ScanSkills()
+    local prof = OwnProfession()
+    if not prof then return end
     local c = Me()
     local n = 0
-    for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
-        local info = T.GetRecipeInfo(id)
-        if info and info.learned then c.known[id] = true; n = n + 1 end
+    -- learned or not, the answer replaces what was saved
+    local function read(id)
+        local info = TS.GetRecipeInfo(id)
+        if info and type(info.learned) == "boolean" then c.known[id] = info.learned or nil; n = n + 1 end
     end
-    if n > 0 then CB.ScanSkills(); CB.Changed() end
+    for _, id in ipairs(TS.GetAllRecipeIDs() or {}) do read(id) end
+    for _, rec in ipairs(CB.byProf[prof] or {}) do read(rec.id) end
+    if n > 0 then CB.Changed() end
+end
+
+-- Until 1.18.0 a guild member's recipes, once looked at, were saved as this
+-- character's own. Once per character: a profession it does not have, or with a
+-- recipe far above the most its skill can reach, is forgotten; it is read again
+-- when its window opens.
+function CB.CleanKnown()
+    for _, c in pairs(CraftBenchDB.chars) do
+        if not c.knownClean and c.known and c.skills and next(c.skills) then
+            c.knownClean = true
+            for prof, list in pairs(CB.byProf) do
+                local s, wrong = c.skills[prof], false
+                for _, rec in ipairs(list) do
+                    if c.known[rec.id] and (not s or rec.skill > (s[2] or 0) + 25) then wrong = true break end
+                end
+                if wrong then for _, rec in ipairs(list) do c.known[rec.id] = nil end end
+            end
+        end
+    end
 end
 
 -- stock summed over the selected characters
@@ -565,7 +612,7 @@ local function RecipeInOpenWindow(id)
     local TS = C_TradeSkillUI
     local pf = rawget(_G, "ProfessionsFrame") or rawget(_G, "TradeSkillFrame")
     if not (TS and TS.GetAllRecipeIDs and pf and pf:IsShown()) then return false end
-    if (TS.IsTradeSkillLinked and TS.IsTradeSkillLinked()) or (TS.IsTradeSkillGuild and TS.IsTradeSkillGuild()) then return false end
+    if not OwnProfession() then return false end
     for _, x in ipairs(TS.GetAllRecipeIDs() or {}) do if x == id then return true end end
     return false
 end
@@ -814,6 +861,18 @@ function CB.Search(text, prof)
 end
 
 -- ask the client for every item of a profession, so French names are searchable
+-- the recipes of a profession this character has not learned, by skill; nil when
+-- its recipes were never read
+function CB.MissingRecipes(prof)
+    local out, read = {}, false
+    local c = CraftBenchDB.chars[CharKey()]
+    local known = c and c.known or {}
+    for _, rec in ipairs(CB.byProf[prof] or {}) do
+        if known[rec.id] then read = true else out[#out + 1] = rec end
+    end
+    if read then return out end
+end
+
 function CB.Preload(prof)
     for _, r in ipairs(CB.byProf[prof] or {}) do
         CB.Name(r.out)
@@ -863,7 +922,8 @@ end
 local FRB_MODULES = { [185] = "Cooking", [197] = "Tailoring", [333] = "Enchanting", [171] = "Alchemy",
     [202] = "Engineering", [164] = "Blacksmithing", [165] = "Leatherworking", [129] = "FirstAid" }
 local srcTried = {}
-function CB.RecipeSource(rec)
+-- the book's own entry of a recipe, loading its profession's module when needed
+local function BookRecipe(rec)
     local A = rawget(_G, "ForeverRecipeBookData")
     if not (A and A.Recipes) then return nil end
     local r = A.Recipes[rec.id]
@@ -876,7 +936,28 @@ function CB.RecipeSource(rec)
         if A.ProfessionLoaders and A.ProfessionLoaders[rec.prof] then pcall(A.ProfessionLoaders[rec.prof]) end
         r = A.Recipes[rec.id]
     end
-    if type(r) ~= "table" then return nil end
+    return type(r) == "table" and r or nil
+end
+
+-- the source in short, for a list: kind ("trainer", "vendor", "drop", "world",
+-- "quest"... or nil), detail (who or what, in the book's English), pattern item id
+function CB.SourceBrief(rec)
+    local r = BookRecipe(rec)
+    if not r then return nil end
+    local text = r.sourceSummary or ""
+    local head, detail = text:match("^([^:]+):%s*(.+)$")
+    head = (head or text):lower()
+    local kind = r.sourceType ~= "unknown" and r.sourceType and r.sourceType:lower() or nil
+    if head == "world drop" then kind = "world" end
+    if not kind then for _, k in ipairs({ "trainer", "vendor", "quest", "drop" }) do if head == k then kind = k end end end
+    if text:find("Favor$") then kind, detail = "vendor", text end
+    return kind, detail, r.recipeItemIDs and r.recipeItemIDs[1]
+end
+
+function CB.RecipeSource(rec)
+    local r = BookRecipe(rec)
+    if not r then return nil end
+    local A = ForeverRecipeBookData
     local out = { type = r.sourceType, summary = r.sourceSummary, patterns = {}, vendors = {}, trainers = {} }
     -- zone name in the client's language when the map is known, else the book's English one
     local function Where(npc)

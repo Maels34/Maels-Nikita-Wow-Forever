@@ -658,5 +658,6 @@ end
 
 U.ResaleLine = ResaleLine
 U.BenchList = BenchList
+U.RecipeSourceTip, U.SRC_TYPES = RecipeSourceTip, SRC_TYPES
 U.BuildBench = BuildBench
 U.RenderBench = RenderBench

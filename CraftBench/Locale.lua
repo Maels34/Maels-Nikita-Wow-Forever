@@ -13,7 +13,7 @@ local U = { dbHooks = {} } -- dbHooks: each file's setter for its db local
 ns.UI = U
 
 local T = FR and {
-    TAB_BENCH = "Établi", TAB_CMP = "Comparer", TAB_INV = "Inventaire & prix", SIDE_NAME1 = "Établi", SIDE_NAME2 = "de l'artisan",
+    TAB_BENCH = "Établi", TAB_CMP = "Comparer", TAB_INV = "Inventaire & prix", TAB_MISS = "Manquantes", MISS_HEAD = "Recettes manquantes : %s", MISS_COUNT = "%d sur %d non apprises", MISS_UNREAD = "Ouvre une fois la fenêtre de %s avec ce personnage\npour que l'établi sache quelles recettes il connaît.", MISS_NOT_YOURS = "Ce personnage n'a pas le métier %s.", MISS_EMPTY = "Aucune recette ne correspond.", MISS_SKILL = "À mon niveau", MISS_SKILL_TIP = "Seulement les recettes que ton niveau de métier permet déjà d'apprendre, d'après My Forever Recipe Book.", MISS_ALL = "Toutes les sources", MISS_OTHER = "Autre / inconnue", MISS_MAP = "Carte", MISS_MAP_TIP = "Un point sur la carte là où l'obtenir.", MISS_BUY_TIP = "Mettre le patron dans ta liste d'achat.", MISS_LEVEL = "Niveau", MISS_NAME = "Recette", MISS_SRC = "Source", MISS_PRICE = "Patron à l'HV", SIDE_NAME1 = "Établi", SIDE_NAME2 = "de l'artisan",
     SEARCH = "Recette (français ou anglais)…",
     LIST = "Liste de fabrication", SHOP = "Liste de courses",
     USE_INV = "Déduire mon inventaire",
@@ -61,7 +61,7 @@ local T = FR and {
     TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Sacs (ailleurs) / Requis", TR_LEFT = "manque %d", BUY_ALL = "+ Achats", BUY_LIST = "Liste d'achat", BUY_TIP_REC = "Maj + clic, chat fermé : ses matériaux manquants dans la liste d'achat", BUY_ALL_TIP = "Envoyer tout ce qui manque dans ta liste d'achat (sauf ce que vendent les marchands).", BUY_TIP = "Maj + clic, chat fermé : dans la liste d'achat", BUY_SENT = "%d × %s à acheter, dans la liste « %s ».", BUY_NONE = "rien à ajouter à la liste d'achat, il ne manque rien.", TR_BANK = "banque", TR_ALT = "reroll", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
 } or {
-    TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices", SIDE_NAME1 = "Craft", SIDE_NAME2 = "Bench",
+    TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices", TAB_MISS = "Missing", MISS_HEAD = "Missing recipes: %s", MISS_COUNT = "%d of %d not learned", MISS_UNREAD = "Open the %s window once on this character\nso the bench knows which recipes it has learned.", MISS_NOT_YOURS = "This character does not have %s.", MISS_EMPTY = "No matching recipe.", MISS_SKILL = "At my skill", MISS_SKILL_TIP = "Only the recipes your profession skill already lets you learn, according to My Forever Recipe Book.", MISS_ALL = "All sources", MISS_OTHER = "Other / unknown", MISS_MAP = "Map", MISS_MAP_TIP = "A pin on the map where to get it.", MISS_BUY_TIP = "Put the pattern on your shopping list.", MISS_LEVEL = "Skill", MISS_NAME = "Recipe", MISS_SRC = "Source", MISS_PRICE = "Pattern at the AH", SIDE_NAME1 = "Craft", SIDE_NAME2 = "Bench",
     SEARCH = "Recipe (English or French)…",
     LIST = "Craft list", SHOP = "Shopping list",
     USE_INV = "Deduct my inventory",
