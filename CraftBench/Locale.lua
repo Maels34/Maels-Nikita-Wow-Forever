@@ -58,7 +58,7 @@ local T = FR and {
     PIN_trainer = "maître de métier", PIN_vendor = "marchand", PIN_quest = "donneur de quête", PIN_drop = "butin",
     SRC_WHERE = "Où apprendre :", SRC_NONE = "Source inconnue dans ForeverRecipeBook.", SRC_PATTERN = "Patron", SRC_AH = "Prix à l'HV", SRC_AH_NONE = "pas vu à l'HV (scanne avec Auctionator)", SRC_VENDOR_COST = "prix marchand", SRC_FEE = "coût d'apprentissage",
     TRACK = "+ Liste", TRACK_L = "Liste", TRACK_TIP = "Afficher / retirer cette recette de la liste à l'écran.", GUILD_ON = "%d en ligne", GUILD_N = "guilde : %d", GUILD_TIP = "Connue dans la guilde (OneForAll)", ONLINE = "en ligne", OFFLINE = "hors ligne",
-    TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Possédé / Requis", TR_LEFT = "manque %d", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
+    TR_SHOW = "Liste à l'écran", TR_HIDE = "Masquer la liste", TR_PLANNED = "Prévu", TR_MATS = "Matériaux", TR_HAVE = "Sacs (ailleurs) / Requis", TR_LEFT = "manque %d", TR_BANK = "banque", TR_ALT = "reroll", TR_ADD = "Ajouter une recette…", TR_EMPTY = "Aucune recette.\nCherche-en une ci-dessus, ou clique « + Liste » sur une carte de l'établi.", TR_TIP = "Glisser : déplacer\nClic : ouvrir l'établi\n/etabli suivi : afficher / masquer",
     SKIN = "Apparence : %s", SKINS = { classic = "Classique", dark = "Sombre" }, SKIN_TIP = "Clic : changer l'apparence de la fenêtre\n(/etabli skin)",
 } or {
     TAB_BENCH = "Bench", TAB_CMP = "Compare", TAB_INV = "Inventory & prices", SIDE_NAME1 = "Craft", SIDE_NAME2 = "Bench",
@@ -106,7 +106,7 @@ local T = FR and {
     PIN_trainer = "trainer", PIN_vendor = "vendor", PIN_quest = "quest giver", PIN_drop = "drop",
     SRC_WHERE = "Learned from:", SRC_NONE = "Source unknown in ForeverRecipeBook.", SRC_PATTERN = "Pattern", SRC_AH = "AH price", SRC_AH_NONE = "not seen at the AH (scan with Auctionator)", SRC_VENDOR_COST = "vendor price", SRC_FEE = "training cost",
     TRACK = "+ List", TRACK_L = "List", TRACK_TIP = "Show / remove this recipe on the on-screen list.", GUILD_ON = "%d online", GUILD_N = "guild: %d", GUILD_TIP = "Known in the guild (OneForAll)", ONLINE = "online", OFFLINE = "offline",
-    TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Owned / Needed", TR_LEFT = "%d missing", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above, or click \"+ List\" on a bench card.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
+    TR_SHOW = "On-screen list", TR_HIDE = "Hide the list", TR_PLANNED = "Planned", TR_MATS = "Materials", TR_HAVE = "Bags (elsewhere) / Needed", TR_LEFT = "%d missing", TR_BANK = "bank", TR_ALT = "alt", TR_ADD = "Add a recipe…", TR_EMPTY = "No recipe.\nSearch one above, or click \"+ List\" on a bench card.", TR_TIP = "Drag: move\nClick: open the bench\n/craftbench list: show / hide",
     SKIN = "Look: %s", SKINS = { classic = "Classic", dark = "Dark" }, SKIN_TIP = "Click: change the window's look\n(/craftbench skin)",
 }
 U.T = T

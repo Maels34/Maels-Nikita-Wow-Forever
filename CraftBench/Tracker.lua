@@ -23,7 +23,7 @@ local Panel = U.Panel
 --------------------------------------------------------------------------------
 
 local wins = {} -- the windows built so far: [0] = the main one, [professionID] = its own
-local TR_W, TR_MAXH = 350, 440
+local TR_W, TR_MAXH = 400, 440
 
 -- saved settings of a window: { point, folded }; the main one's hold split =
 -- { [professionID] = settings of its window }
@@ -101,6 +101,11 @@ local function TrRow(parent)
     r.link:SetScript("OnClick", function() r.icon:GetScript("OnClick")(r.icon) end)
     r.val = Text(r, "GameFontHighlightSmall", "RIGHT")
     r.val:SetPoint("RIGHT", -2, 0)
+    -- hovering the count: where the stock is, character by character
+    r.valHover = CreateFrame("Button", nil, r)
+    r.valHover:SetPoint("RIGHT"); r.valHover:SetSize(100, 22)
+    r.valHover:SetScript("OnEnter", function(self) if r.icon.itemID then U.StockTip(self, r.icon.itemID, 0) end end)
+    r.valHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.del = CrossButton(r, 18); r.del:SetPoint("RIGHT", 0, 0)
     r.plus = Btn(r, "+", 18, 18); r.plus:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
     r.qty = Text(r, "GameFontHighlightSmall", "CENTER"); r.qty:SetWidth(30); r.qty:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
@@ -124,13 +129,13 @@ local function TrRow(parent)
         self.head:SetShown(isHead); self.headR:SetShown(isHead); self.line:SetShown(isHead)
         self.icon:SetShown(not isHead); self.name:SetShown(not isHead); self.link:SetShown(not isHead)
         self.minus:SetShown(isRec); self.play:SetShown(isRec); self.plus:SetShown(isRec); self.qty:SetShown(isRec); self.del:SetShown(isRec)
-        self.val:SetShown(isMat)
+        self.val:SetShown(isMat); self.valHover:SetShown(isMat)
         self.check:Hide()
         local x = (depth or 0) * 16
         self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", 2 + x, 0)
         self.name:ClearAllPoints(); self.name:SetPoint("LEFT", 24 + x, 0)
         local w = self:GetWidth()
-        self.name:SetWidth(isRec and (w - 24 - x - 124) or (w - 24 - x - 74))
+        self.name:SetWidth(isRec and (w - 24 - x - 124) or (w - 24 - x - 104))
         self.check:ClearAllPoints(); self.check:SetPoint("RIGHT", self.icon, "LEFT", -1, 0)
     end
     return r
@@ -227,9 +232,19 @@ local function RefreshWindow(tr)
             -- need is what the crafts left to do take (owned bolts are deducted):
             -- say how many are still to find
             elseif have < a.need then name = name .. "  |cffff9d3a" .. T.TR_LEFT:format(a.need - have) .. "|r" end
+            -- not enough in the bags: say where the rest is (this character's bank, another character)
+            local ok = d.here >= a.need
+            if not ok and d.other > 0 then
+                local bank = 0
+                for _, c in ipairs(d.rows) do if c.current then bank = c.bank end end
+                if bank > 0 then name = name .. "  |cff6fc3ff" .. T.TR_BANK .. "|r" end
+                if d.other > bank then name = name .. "  |cffc79bff" .. T.TR_ALT .. "|r" end
+            end
             r.name:SetText(name)
-            local ok = have >= a.need
-            r.val:SetText((ok and "|cff5fe04a" or (have > 0 and "|cffffd100" or "|cffff5b3a")) .. have .. "|r |cff9d9d9d/|r " .. a.need)
+            -- "0 (4) / 1": in the bags, (bank + other characters), needed; green =
+            -- enough in the bags, yellow = enough or some elsewhere, red = none at all
+            r.val:SetText((ok and "|cff5fe04a" or (have > 0 and "|cffffd100" or "|cffff5b3a")) .. d.here .. "|r"
+                .. (d.other > 0 and (" |cffb0a080(" .. d.other .. ")|r") or "") .. " |cff9d9d9d/|r " .. a.need)
             r.check:SetShown(ok and depth == 0)
             if depth >= 2 then return end
             local kids = {}
