@@ -56,7 +56,7 @@ local function RecipeSourceTip(owner, rec)
     if #src.trainers > 0 then
         if src.fee then GameTooltip:AddDoubleLine("  " .. T.SRC_FEE, src.fee, 0.7, 0.7, 0.7, 1, 1, 1) end
         for _, v in ipairs(src.trainers) do
-            local where = v.zone and (v.zone .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "")) or ""
+            local where = v.zone and (v.zone .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "")) or T.SRC_NOWHERE
             GameTooltip:AddDoubleLine("  " .. v.name, where, 1, 1, 1, 0.7, 0.7, 0.7)
         end
     elseif src.summary and src.summary ~= "" then

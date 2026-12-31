@@ -346,9 +346,9 @@ local function MakeMissRow(parent)
     r.name:SetPoint("TOPLEFT", 34, -2); r.name:SetWidth(270)
     r.en = Text(r, "GameFontDisableSmall")
     r.en:SetPoint("BOTTOMLEFT", 34, 2); r.en:SetWidth(270)
-    -- over the name: where to learn it, and the clicks of any recipe
+    -- over the name and the source: where to learn it, and the clicks of any recipe
     r.hover = CreateFrame("Button", nil, r)
-    r.hover:SetPoint("TOPLEFT", 32, 0); r.hover:SetSize(274, MISS_ROW - 2)
+    r.hover:SetPoint("TOPLEFT", 32, 0); r.hover:SetSize(550, MISS_ROW - 2)
     r.hover:SetScript("OnEnter", function(self) if r.rec then U.RecipeSourceTip(self, r.rec) end end)
     r.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.hover:SetScript("OnClick", function() if r.rec then CB.RecipeClick(r.rec, r.rec.min) end end)
@@ -403,13 +403,24 @@ local function PaintMissing()
             en = en and en ~= CB.Name(rec.out) and en or ""
             -- the list mixes professions: say which
             if not db.missAll then en = (CB.PROF_NAMES[rec.prof] or "?") .. (en ~= "" and (" · " .. en) or "") end
+            local alts = CB.KnownBy(rec.id)
+            if #alts > 0 then en = "|cff5fe04a" .. T.ST_ALT:format(table.concat(alts, ", ")) .. "|r" .. (en ~= "" and (" · " .. en) or "") end
             r.en:SetText(en)
             local ok = (CB.Skill(rec.prof) or 0) >= rec.skill
             r.skill:SetText((ok and "|cff5fe04a" or "|cffff5b3a") .. rec.skill .. "|r")
             local kind, detail, pattern = CB.SourceBrief(rec)
-            r.src:SetText(kind and (U.SRC_TYPES[kind] or kind) or T.MISS_OTHER)
-            local alts = CB.KnownBy(rec.id)
-            r.who:SetText(#alts > 0 and ("|cff5fe04a" .. T.ST_ALT:format(table.concat(alts, ", ")) .. "|r") or detail or "")
+            local label = kind and (U.SRC_TYPES[kind] or kind) or T.MISS_OTHER
+            -- a trainer or a vendor: who, and where below
+            local who, others
+            if kind == "trainer" or kind == "vendor" then who, others = CB.SourcePerson(rec) end
+            if who then
+                r.src:SetText(label .. " : " .. who.name)
+                r.who:SetText((who.zone or T.SRC_NOWHERE) .. (who.x and (" (%.1f, %.1f)"):format(who.x, who.y) or "")
+                    .. (others > 0 and (" " .. T.MISS_OTHERS:format(others)) or ""))
+            else
+                r.src:SetText(label)
+                r.who:SetText(detail or "")
+            end
             r.pattern = pattern
             local price = pattern and CB.AuctionPrice(pattern)
             r.price:SetText(price and Money(price) or "|cff7f7f7f-|r")
@@ -426,15 +437,33 @@ local function BuildMissing(p)
     box:SetSize(976, 520)
     miss.head = Header(box, "")
     miss.head:SetPoint("TOPLEFT", 12, -10)
-    miss.mode = Btn(box, "", 160, 22)
+    miss.mode = Btn(box, "", 150, 22)
     miss.mode:SetPoint("LEFT", miss.head, "RIGHT", 12, 0)
     miss.mode:SetScript("OnClick", function() db.missAll = not db.missAll or nil; miss.top = true; CB.Changed() end)
     miss.mode:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MISS_MODE_TIP, 1, 1, 1, true); GameTooltip:Show()
     end)
     miss.mode:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    miss.count = Text(box, "GameFontDisableSmall")
-    miss.count:SetPoint("LEFT", miss.mode, "RIGHT", 10, 0)
+    -- the list mixes professions: all by level, grouped, or one of them
+    miss.profs = Btn(box, "", 150, 22)
+    miss.profs:SetPoint("LEFT", miss.mode, "RIGHT", 6, 0)
+    miss.profs:SetScript("OnClick", function(self)
+        if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+        MenuUtil.CreateContextMenu(self, function(_, root)
+            local function add(label, only, group)
+                root:CreateRadio(label, function() return miss.only == only and (only ~= nil or (db.missGroup or false) == group) end, function()
+                    miss.only = only
+                    if not only then db.missGroup = group or nil end
+                    miss.top = true; CB.Changed()
+                end)
+            end
+            add(T.MISS_PROFS, nil, false)
+            add(T.MISS_GROUP, nil, true)
+            for _, prof in ipairs(miss.inList or {}) do add(CB.PROF_NAMES[prof] or "?", prof) end
+        end)
+    end)
+    miss.count = Text(box, "GameFontDisableSmall", "RIGHT")
+    miss.count:SetPoint("BOTTOMRIGHT", -12, 5)
     miss.unread = Text(box, "GameFontDisableSmall")
     miss.unread:SetPoint("BOTTOMLEFT", 12, 5)
     miss.from = Btn(box, "", 150, 22)
@@ -495,10 +524,22 @@ local function RenderMissing()
     miss.unread:SetText(#profs > 0 and T.MISS_LIST_UNREAD:format(table.concat(profs, ", ")) or "")
     miss.from:SetText(miss.source == "all" and T.MISS_ALL or miss.source == "other" and T.MISS_OTHER or U.SRC_TYPES[miss.source])
     miss.check:SetChecked(miss.mySkill)
+    local present, inList = {}, {}
+    if not db.missAll then
+        for _, rec in ipairs(all) do
+            if not present[rec.prof] then present[rec.prof] = true; inList[#inList + 1] = rec.prof end
+        end
+        table.sort(inList, function(a, b) return (CB.PROF_NAMES[a] or "") < (CB.PROF_NAMES[b] or "") end)
+        if miss.only and not present[miss.only] then miss.only = nil end
+    end
+    miss.inList = inList
+    miss.profs:SetShown(not db.missAll)
+    miss.profs:SetText(miss.only and CB.PROF_NAMES[miss.only] or db.missGroup and T.MISS_GROUP or T.MISS_PROFS)
     local f = CB.Norm(miss.filter:GetText())
     local list = {}
     for _, rec in ipairs(all or {}) do
         local ok = not miss.mySkill or (CB.Skill(rec.prof) or 0) >= rec.skill
+        if ok and miss.only and not db.missAll then ok = rec.prof == miss.only end
         if ok and miss.source ~= "all" then
             local kind = CB.SourceBrief(rec)
             local known = false
@@ -510,6 +551,13 @@ local function RenderMissing()
         end
         if ok then list[#list + 1] = rec end
     end
+    -- lowest level first, inside each profession when grouped
+    local group = db.missGroup and not db.missAll
+    table.sort(list, function(a, b)
+        if group and a.prof ~= b.prof then return (CB.PROF_NAMES[a.prof] or "") < (CB.PROF_NAMES[b.prof] or "") end
+        if a.skill ~= b.skill then return a.skill < b.skill end
+        return a.id < b.id
+    end)
     miss.list = list
     local note = ""
     if not all then note = (skill and T.MISS_UNREAD or T.MISS_NOT_YOURS):format(name)

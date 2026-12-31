@@ -978,18 +978,37 @@ function CB.SourceBrief(rec)
     return kind, detail, r.recipeItemIDs and r.recipeItemIDs[1]
 end
 
+local sources = {} -- the answers, they never change
 function CB.RecipeSource(rec)
+    if sources[rec.id] then return sources[rec.id] end
     local r = BookRecipe(rec)
     if not r then return nil end
     local A = ForeverRecipeBookData
     local out = { type = r.sourceType, summary = r.sourceSummary, patterns = {}, vendors = {}, trainers = {} }
     -- zone name in the client's language when the map is known, else the book's English one
     local function Where(npc)
-        local loc = npc and npc.locations and npc.locations[1]
-        if not loc then return nil end
-        local info = loc.mapID and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(loc.mapID)
-        local zone = (info and info.name) or (A.Zones and A.Zones[loc.zoneID] and A.Zones[loc.zoneID].name)
-        return zone, loc.coordinates and loc.coordinates.x, loc.coordinates and loc.coordinates.y
+        local function mapName(id)
+            local info = id and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+            return info and info.name
+        end
+        -- the first place is not always the good one (Annora: "not recorded", then
+        -- Uldaman): one with coordinates, else a dungeon (its entrance), else a zone
+        local inside, zoneOnly
+        for _, loc in ipairs(npc and npc.locations or {}) do
+            local c = loc.coordinates
+            local zone = (C_Map and C_Map.GetAreaInfo and loc.zoneID and C_Map.GetAreaInfo(loc.zoneID))
+                or (A.Zones and A.Zones[loc.zoneID] and A.Zones[loc.zoneID].name)
+            if c and c.x then return mapName(loc.mapID) or zone, c.x, c.y, loc.mapID end
+            local inst = A.Instances and A.Instances[loc.zoneID]
+            if inst and inst.entrance and not inside then
+                local e = inst.entrance
+                local around = mapName(e.mapID) or e.zone
+                inside = { (zone or inst.name or "?") .. (around and (", " .. around) or ""), e.x, e.y, e.mapID }
+            end
+            zoneOnly = zoneOnly or mapName(loc.mapID) or zone
+        end
+        if inside then return inside[1], inside[2], inside[3], inside[4] end
+        return zoneOnly
     end
     -- trainers: the book lists every one that teaches it; the faction sits in its text ("Name (Alliance)")
     if A.TrainerTeachings then
@@ -1000,8 +1019,8 @@ function CB.RecipeSource(rec)
                 local name = npc and npc.name or "?"
                 local fac = t.sourceText and t.sourceText:match(name:gsub("%p", "%%%0") .. " %((%a+)%)")
                 if not (fac and mine and fac ~= mine) then
-                    local zone, x, y = Where(npc)
-                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, faction = fac, npc = npc }
+                    local zone, x, y, map = Where(npc)
+                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, map = map, faction = fac, npc = npc }
                 end
                 out.fee = out.fee or (t.sourceText and t.sourceText:match("trainers ([%dgsc ]-) Skill"))
             end
@@ -1017,15 +1036,38 @@ function CB.RecipeSource(rec)
         for _, v in pairs(A.VendorSales) do
             if type(v) == "table" and pat[v.itemID] and #out.vendors < 4 then
                 local npc = A.NPCs and A.NPCs[v.npcID]
-                local zone, x, y = Where(npc)
+                local zone, x, y, map = Where(npc)
                 out.vendors[#out.vendors + 1] = {
-                    name = npc and npc.name or "?", zone = zone, x = x, y = y,
+                    name = npc and npc.name or "?", zone = zone, x = x, y = y, map = map,
                     cost = v.costCopper, faction = v.faction,
                 }
             end
         end
     end
+    sources[rec.id] = out
     return out
+end
+
+-- Who to go and see for a recipe, for a list: its trainer, else the vendor of its
+-- pattern, the one in the player's zone first. Returns { name, zone, x, y }, and
+-- how many others there are.
+function CB.SourcePerson(rec)
+    local src = CB.RecipeSource(rec)
+    if not src then return nil end
+    local list, mine = src.trainers, UnitFactionGroup and UnitFactionGroup("player")
+    if #list == 0 then
+        list = {}
+        for _, v in ipairs(src.vendors) do
+            if not ((v.faction == "Alliance" or v.faction == "Horde") and mine and v.faction ~= mine) then list[#list + 1] = v end
+        end
+    end
+    local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local best, score
+    for _, p in ipairs(list) do
+        local s = (p.map and p.map == here and 3) or (p.x and 2) or (p.zone and 1) or 0
+        if not best or s > score then best, score = p, s end
+    end
+    return best, #list - 1
 end
 
 -- Every place with coordinates where the recipe can be had, best kind first:
