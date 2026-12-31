@@ -633,11 +633,23 @@ end
 
 -- Expands crafts into a tree, consuming a shared stock first.
 -- entries = { {id = recipeId, qty = items wanted}, ... }
--- returns { roots = {node...}, agg = {[itemId] = {need, stock, buy, craft, cost, how, missing}}, total }
+-- returns { roots = {node...}, agg = {[itemId] = {need, stock, buy, craft, cost, how, missing}}, total,
+--   done = {[itemId] = units already inside the crafted materials taken from stock} }
 function CB.Plan(entries, useStock)
     wipe(memo)
     local stock = useStock and CB.Owned() or {}
-    local agg = {}
+    local agg, done, surplus = {}, {}, {}
+    -- a crafted material taken from stock: what it was made of counts as done
+    -- (40 bolts owned = 160 cloth)
+    local function Done(id, qty, depth)
+        local u = Unit(id)
+        if qty <= 0 or u.how ~= "craft" or depth >= 8 then return end
+        local crafts = math.floor(qty / u.recipe.min)
+        for _, x in ipairs(u.recipe.re) do
+            done[x[1]] = (done[x[1]] or 0) + x[2] * crafts
+            Done(x[1], x[2] * crafts, depth + 1)
+        end
+    end
     local function A(id)
         local a = agg[id]
         if not a then a = { need = 0, stock = 0, buy = 0, craft = 0, cost = 0, parents = {} }; agg[id] = a end
@@ -649,6 +661,10 @@ function CB.Plan(entries, useStock)
         a.need = a.need + qty
         if depth == 1 then a.direct = true elseif parent then a.parents[parent] = true end
         local have = math.min(stock[id] or 0, qty)
+        -- the surplus of a craft of this plan is not owned yet: its materials are in the need already
+        local own = math.min(have, (stock[id] or 0) - (surplus[id] or 0))
+        surplus[id] = (surplus[id] or 0) - (have - own)
+        Done(id, own, depth)
         if have > 0 then stock[id] = stock[id] - have; a.stock = a.stock + have; node.stock = have end
         local rem = qty - have
         if rem <= 0 then node.how = "stock"; return node end
@@ -658,7 +674,7 @@ function CB.Plan(entries, useStock)
             a.craft = a.craft + rem
             node.how, node.crafts, node.recipe = "craft", crafts, u.recipe
             local extra = crafts * u.recipe.min - rem
-            if extra > 0 then stock[id] = (stock[id] or 0) + extra end
+            if extra > 0 then stock[id] = (stock[id] or 0) + extra; surplus[id] = (surplus[id] or 0) + extra end
             for _, x in ipairs(u.recipe.re) do
                 local k = Need(x[1], x[2] * crafts, depth + 1, id)
                 node.kids[#node.kids + 1] = k
@@ -691,7 +707,7 @@ function CB.Plan(entries, useStock)
             total = total + root.cost
         end
     end
-    return { roots = roots, agg = agg, total = total }
+    return { roots = roots, agg = agg, total = total, done = done }
 end
 
 --------------------------------------------------------------------------------
