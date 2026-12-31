@@ -6,7 +6,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 
 | Addon | Version | What it does |
 |---|---|---|
-| [Craft Bench](#craft-bench) | 1.15.2 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
+| [Craft Bench](#craft-bench) | 1.16.0 | Craft planner: material cost, crafting tree, buy vs craft, AH profit, compare recipes |
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Shows the % of a level each tracked quest gives |
@@ -38,6 +38,7 @@ Plan your crafts: what they cost in materials, what you still have to buy once y
 
 **On-screen list** (right-click the minimap button, or `/craftbench list`)
 - A small movable window that stays up while you play: the recipes you pin (- / + / remove, and a play button that crafts), the materials you own against what is needed, and its own search to add recipes on the fly. The "-" button folds it to its title bar, which then shows how many recipes are pinned and how many you can craft now.
+- A profession can have a window of its own, with its recipes, materials and search: tick it in the menu of the two-squares button in the title bar. The cross of that window puts it back in the main list.
 
 **Everywhere else**
 - On the profession window of any profession (the game's or Daylight UI's), "+ Bench" and "+ List" add the selected recipe (as many crafts as the window's quantity box).

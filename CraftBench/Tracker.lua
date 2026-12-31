@@ -18,24 +18,45 @@ local Panel = U.Panel
 -- On-screen list: a small movable window that stays up while you play. It shows
 -- the bench list (recipes with - qty + and remove) and the materials with what
 -- you own against what is needed; recipes can be added from its own search.
+-- A profession can be given a window of its own (the button in the title bar):
+-- its recipes and materials then leave the main window. All show and hide together.
 --------------------------------------------------------------------------------
 
-local tr -- the window
+local wins = {} -- the windows built so far: [0] = the main one, [professionID] = its own
 local TR_W, TR_MAXH = 350, 440
 
-local function TrackerSearch(text)
+-- saved settings of a window: { point, folded }; the main one's hold split =
+-- { [professionID] = settings of its window }
+local function Conf(tr)
+    db.tracker = db.tracker or {}
+    return tr.prof and db.tracker.split and db.tracker.split[tr.prof] or db.tracker
+end
+local function IsSplit(prof) return db.tracker and db.tracker.split and db.tracker.split[prof] and true or false end
+
+-- the pinned recipes a window shows
+local function Tracked(tr)
+    local out = {}
+    for _, e in ipairs(db.list) do
+        local rec = e.track and CB.recipes[e.id]
+        if rec and (tr.prof == rec.prof or (not tr.prof and not IsSplit(rec.prof))) then out[#out + 1] = e end
+    end
+    return out
+end
+
+local function TrackerSearch(text, only)
     local out, seen = {}, {}
     local function take(prof)
         for _, h in ipairs(CB.Search(text, prof)) do
             if not seen[h.recipe.id] and #out < 8 then seen[h.recipe.id] = true; out[#out + 1] = h end
         end
     end
+    if only then take(only) return out end
     take(db.prof)
     for prof in pairs(CB.byProf) do if prof ~= db.prof and #out < 8 then take(prof) end end
     return out
 end
 
-local function TrackerAdd(rec)
+local function TrackerAdd(tr, rec)
     U.AddToList(rec.id)
     for _, e in ipairs(db.list) do if e.id == rec.id then e.track = true end end
     tr.search:SetText("")
@@ -43,17 +64,17 @@ local function TrackerAdd(rec)
     tr.sugg:Hide()
 end
 
-local function TrackerSuggest()
+local function TrackerSuggest(tr)
     local text = tr.search:GetText()
     if not CB.LoadRecipes() or #CB.Norm(text) < 2 then tr.sugg:Hide(); return end
-    tr.hits = TrackerSearch(text)
+    tr.hits = TrackerSearch(text, tr.prof)
     for i = 1, 8 do
         local r, h = tr.suggRows[i], tr.hits[i]
         if h then
             r.icon:SetItem(h.recipe.out)
             r.name:SetText(CB.ColorName(h.recipe.out) .. "  |cff9d9d9d" .. (CB.PROF_NAMES[h.recipe.prof] or "") .. " " .. h.recipe.skill .. "|r")
             r:SetScript("OnClick", function()
-                if IsControlKeyDown() and not IsShiftKeyDown() then CB.PinRecipe(h.recipe) else TrackerAdd(h.recipe) end
+                if IsControlKeyDown() and not IsShiftKeyDown() then CB.PinRecipe(h.recipe) else TrackerAdd(tr, h.recipe) end
             end)
             r:Show()
         else
@@ -115,23 +136,19 @@ local function TrRow(parent)
     return r
 end
 
-function CB.RefreshTracker()
-    if not (tr and tr:IsShown()) then return end
-    if not CB.LoadRecipes() then return end
-    CB.ResetMemo()
+local function RefreshWindow(tr)
+    if not tr:IsShown() then return end
     -- folded: the title bar only, with how many recipes and how many can be
     -- crafted right now
-    local folded = db.tracker and db.tracker.folded
+    local folded = Conf(tr).folded
+    local tracked = Tracked(tr)
     tr.fold:SetText(folded and "+" or "-")
     tr.search:SetShown(not folded); tr.scroll:SetShown(not folded)
     if folded then
-        local n, ready = 0, 0
-        for _, e in ipairs(db.list) do
-            local rec = e.track and CB.recipes[e.id]
-            if rec then
-                n = n + 1
-                if CB.CraftableNow(rec) > 0 and CB.KnownHere(rec) ~= false then ready = ready + 1 end
-            end
+        local n, ready = #tracked, 0
+        for _, e in ipairs(tracked) do
+            local rec = CB.recipes[e.id]
+            if CB.CraftableNow(rec) > 0 and CB.KnownHere(rec) ~= false then ready = ready + 1 end
         end
         tr.sum:SetText(T.TR_SUM:format(n) .. (ready > 0 and ("  |cff5fe04a" .. T.TR_READY:format(ready) .. "|r") or ""))
         tr.sum:Show(); tr.empty:Hide(); tr.sugg:Hide()
@@ -154,8 +171,6 @@ function CB.RefreshTracker()
         y = y - 22
         return r
     end
-    local tracked = {}
-    for _, e in ipairs(db.list) do if e.track then tracked[#tracked + 1] = e end end
     tr.empty:SetShown(#tracked == 0)
     if #tracked > 0 then
         local h = row("head"); h.head:SetText(T.TR_PLANNED); h.headR:SetText("")
@@ -231,7 +246,7 @@ function CB.RefreshTracker()
     local scrolling = contentH > TR_MAXH
     if scrolling ~= (tr.scrolling or false) then
         tr.scrolling = scrolling
-        return CB.RefreshTracker() -- lay the rows out again at the other width
+        return RefreshWindow(tr) -- lay the rows out again at the other width
     end
     sc:SetHeight(math.max(10, contentH))
     sc:SetWidth(rowW)
@@ -246,15 +261,66 @@ function CB.RefreshTracker()
     if not scrolling then tr.scroll:SetVerticalScroll(0) end
 end
 
-local function SaveTrackerPos()
-    local p, _, rp, x, y = tr:GetPoint(1)
-    db.tracker = db.tracker or {}
-    db.tracker.point = { p, rp, x, y }
+function CB.RefreshTracker()
+    if not (wins[0] and wins[0]:IsShown()) then return end
+    if not CB.LoadRecipes() then return end
+    CB.ResetMemo()
+    for _, tr in pairs(wins) do RefreshWindow(tr) end
 end
 
-local function BuildTracker()
-    if tr then return end
-    tr = Panel(UIParent)
+local function SaveTrackerPos(tr)
+    local p, _, rp, x, y = tr:GetPoint(1)
+    Conf(tr).point = { p, rp, x, y }
+end
+
+local ShowWindows -- defined below
+
+-- gives a profession its own window, or puts it back in the main one
+local function SetSplit(prof, on)
+    db.tracker = db.tracker or {}
+    db.tracker.split = db.tracker.split or {}
+    db.tracker.split[prof] = on and (db.tracker.split[prof] or {}) or nil
+    ShowWindows()
+end
+
+-- the title bar button of the main window: tick the professions that get their own
+local function SplitMenu(owner)
+    local ids = {}
+    for id in pairs(CB.byProf) do if CB.PROF_NAMES[id] then ids[#ids + 1] = id end end
+    table.sort(ids, function(a, b) return CB.PROF_NAMES[a] < CB.PROF_NAMES[b] end)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle(T.TR_SPLIT)
+        for _, id in ipairs(ids) do
+            root:CreateCheckbox(CB.PROF_NAMES[id], function() return IsSplit(id) end, function() SetSplit(id, not IsSplit(id)) end)
+        end
+    end)
+end
+
+-- first place of a profession's window: beside the main one, each a bit lower
+local function PlaceBeside(tr)
+    local main, n = wins[0], 0
+    for prof, w in pairs(wins) do if prof ~= 0 and w ~= tr and w:IsShown() then n = n + 1 end end
+    local left, top = main:GetLeft(), main:GetTop()
+    if not (left and top) then tr:SetPoint("CENTER", UIParent, "CENTER", 0, -30 * n) return end
+    local x = left - TR_W - 8
+    if x < 0 then x = left + TR_W + 8 end
+    tr:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, top - 40 * n)
+    SaveTrackerPos(tr)
+end
+
+-- prof: nil for the main window
+local function BuildTracker(prof)
+    if wins[prof or 0] then
+        local w = wins[prof or 0]
+        -- put back in the main window then split again: it stays where it was
+        if not Conf(w).point and w:GetPoint(1) and prof then SaveTrackerPos(w) end
+        return w
+    end
+    local tr = Panel(UIParent)
+    tr.prof = prof
+    if prof then CB.Preload(prof) end -- names in the client's language, for its search
+    wins[prof or 0] = tr
     tr:SetSize(TR_W, 200)
     tr:SetFrameStrata("MEDIUM")
     tr:SetClampedToScreen(true)
@@ -262,19 +328,20 @@ local function BuildTracker()
     tr:EnableMouse(true)
     tr:RegisterForDrag("LeftButton")
     tr:SetScript("OnDragStart", tr.StartMoving)
-    tr:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SaveTrackerPos() end)
-    local pt = db.tracker and db.tracker.point
-    if pt then tr:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4]) else tr:SetPoint("RIGHT", UIParent, "RIGHT", -80, 60) end
+    tr:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SaveTrackerPos(tr) end)
+    local pt = Conf(tr).point
+    if pt then tr:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4]) elseif prof then PlaceBeside(tr) else tr:SetPoint("RIGHT", UIParent, "RIGHT", -80, 60) end
 
     tr.title = CreateFrame("Button", nil, tr)
     tr.title:SetPoint("TOPLEFT", 10, -6)
-    tr.title:SetSize(TR_W - 80, 20)
+    tr.title:SetSize(TR_W - 104, 20)
     tr.title.text = Text(tr.title, "GameFontNormal")
     tr.title.text:SetPoint("LEFT")
-    tr.title.text:SetText("|TInterface\\Icons\\Trade_Tailoring:14:14:0:0:64:64:5:59:5:59|t " .. L.TITLE)
+    local icon = prof and C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillTexture and C_TradeSkillUI.GetTradeSkillTexture(prof)
+    tr.title.text:SetText("|T" .. (icon or "Interface\\Icons\\Trade_Tailoring") .. ":14:14:0:0:64:64:5:59:5:59|t " .. (prof and CB.PROF_NAMES[prof] or L.TITLE))
     tr.title:RegisterForDrag("LeftButton")
     tr.title:SetScript("OnDragStart", function() tr:StartMoving() end)
-    tr.title:SetScript("OnDragStop", function() tr:StopMovingOrSizing(); SaveTrackerPos() end)
+    tr.title:SetScript("OnDragStop", function() tr:StopMovingOrSizing(); SaveTrackerPos(tr) end)
     tr.title:SetScript("OnClick", function() if not (U.frame and U.frame:IsShown()) then CraftBench_Toggle() end end)
     tr.title:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.TR_TIP, 1, 1, 1, true); GameTooltip:Show()
@@ -282,21 +349,49 @@ local function BuildTracker()
     tr.title:SetScript("OnLeave", function() GameTooltip:Hide() end)
     tr.close = CrossButton(tr, 20)
     tr.close:SetPoint("TOPRIGHT", -6, -6)
-    tr.close:SetScript("OnClick", function() CB.ToggleTracker(false) end)
+    -- the main window's cross hides the list; a profession's puts it back in the main one
+    tr.close:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        if prof then SetSplit(prof, false) else CB.ToggleTracker(false) end
+    end)
+    if prof then
+        -- both skins' crosses (the game's sits on top of ours in the classic one)
+        for _, b in ipairs({ tr.close, tr.close.blizz }) do
+            b:HookScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.TR_MERGE); GameTooltip:Show()
+            end)
+            b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+    end
     -- fold / unfold to the title bar
     tr.fold = Btn(tr, "-", 20, 18)
     tr.fold:SetPoint("RIGHT", tr.close, "LEFT", -4, 0)
     tr.fold:SetScript("OnClick", function()
-        db.tracker = db.tracker or {}
-        db.tracker.folded = not db.tracker.folded or nil
+        Conf(tr).folded = not Conf(tr).folded or nil
         CB.RefreshTracker()
     end)
     tr.fold:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(db.tracker and db.tracker.folded and T.TR_UNFOLD or T.TR_FOLD); GameTooltip:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(Conf(tr).folded and T.TR_UNFOLD or T.TR_FOLD); GameTooltip:Show()
     end)
     tr.fold:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    if not prof then
+        -- a window of its own for a profession; drawn as two small windows
+        tr.split = Btn(tr, "", 20, 18)
+        tr.split:SetPoint("RIGHT", tr.fold, "LEFT", -4, 0)
+        for i = 1, 2 do
+            local t = tr.split:CreateTexture(nil, "OVERLAY", nil, i)
+            t:SetSize(7, 6)
+            t:SetPoint("CENTER", i == 1 and -2 or 2, i == 1 and 2 or -2)
+            if i == 1 then t:SetColorTexture(0.6, 0.5, 0.25, 1) else t:SetColorTexture(1, 0.82, 0, 1) end
+        end
+        tr.split:SetScript("OnClick", function(self) GameTooltip:Hide(); SplitMenu(self) end)
+        tr.split:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.TR_SPLIT); GameTooltip:Show()
+        end)
+        tr.split:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     tr.sum = Text(tr, "GameFontHighlightSmall", "RIGHT")
-    tr.sum:SetPoint("RIGHT", tr.fold, "LEFT", -8, 0)
+    tr.sum:SetPoint("RIGHT", tr.split or tr.fold, "LEFT", -8, 0)
     tr.sum:SetTextColor(0.6, 0.61, 0.66)
     tr.sum:Hide()
 
@@ -305,9 +400,9 @@ local function BuildTracker()
     tr.search:SetPoint("TOPLEFT", 14, -30)
     tr.search:SetAutoFocus(false)
     if tr.search.Instructions then tr.search.Instructions:SetText(T.TR_ADD) end
-    tr.search:HookScript("OnTextChanged", function(_, user) if user then TrackerSuggest() end end)
+    tr.search:HookScript("OnTextChanged", function(_, user) if user then TrackerSuggest(tr) end end)
     tr.search:SetScript("OnEnterPressed", function(self)
-        if tr.hits and tr.hits[1] and tr.sugg:IsShown() then TrackerAdd(tr.hits[1].recipe) else self:ClearFocus() end
+        if tr.hits and tr.hits[1] and tr.sugg:IsShown() then TrackerAdd(tr, tr.hits[1].recipe) else self:ClearFocus() end
     end)
     tr.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); tr.sugg:Hide() end)
     tr.search:HookScript("OnEditFocusLost", function() C_Timer.After(0.2, function() if tr.sugg:IsShown() and not tr.sugg:IsMouseOver() then tr.sugg:Hide() end end) end)
@@ -338,16 +433,24 @@ local function BuildTracker()
     tr.empty:SetWordWrap(true)
     tr.empty:SetText(T.TR_EMPTY)
     tr:Hide()
+    return tr
+end
+
+-- shows or hides every window as the settings say
+function ShowWindows()
+    local shown = db.tracker and db.tracker.shown or false
+    BuildTracker():SetShown(shown)
+    if shown then for prof in pairs(db.tracker.split or {}) do BuildTracker(prof) end end
+    for prof, tr in pairs(wins) do if prof ~= 0 then tr:SetShown(shown and IsSplit(prof)) end end
+    CB.RefreshTracker()
 end
 
 function CB.ToggleTracker(show)
     if not CB.LoadRecipes() then return end
-    BuildTracker()
-    if show == nil then show = not tr:IsShown() end
+    if show == nil then show = not BuildTracker():IsShown() end
     db.tracker = db.tracker or {}
     db.tracker.shown = show and true or false
-    tr:SetShown(show)
+    ShowWindows()
     if U.frame and U.frame.cbTrackBtn then U.frame.cbTrackBtn:SetText(show and T.TR_HIDE or T.TR_SHOW) end
-    if show then CB.RefreshTracker() end
 end
 
