@@ -160,6 +160,7 @@ function CB.LoadRecipes()
     for _, list in pairs(CB.byProf) do table.sort(list, function(a, b) return a.skill < b.skill end) end
     CB.loaded = true
     CB.CleanKnown()
+    CB.CatchLearned()
     return true
 end
 
@@ -557,6 +558,50 @@ function CB.ScanKnownRecipes()
     for _, id in ipairs(TS.GetAllRecipeIDs() or {}) do read(id) end
     for _, rec in ipairs(CB.byProf[prof] or {}) do read(rec.id) end
     if n > 0 then CB.Changed() end
+end
+
+-- Recipes learned while the profession window is closed (trainer, pattern). The
+-- game's spell book only proves what is known, never what is not, so this only
+-- adds, and only to professions already read once: with a single recipe known,
+-- all the others would pass for not learned.
+local function MarkKnown(rec)
+    local c = Me()
+    if c.known[rec.id] or not (c.skills and c.skills[rec.prof]) then return false end
+    for _, r in ipairs(CB.byProf[rec.prof] or {}) do
+        if c.known[r.id] then c.known[rec.id] = true; return true end
+    end
+    return false
+end
+
+-- id: the recipe the game says was just learned, else the spell book is searched
+function CB.CatchLearned(id)
+    if not CB.loaded then return end
+    local new = false
+    if type(id) == "number" and CB.recipes[id] then new = MarkKnown(CB.recipes[id]) end
+    local c = Me()
+    local isKnown = C_SpellBook and C_SpellBook.IsSpellKnown or IsSpellKnown
+    local function has(spell)
+        for _, fn in ipairs({ isKnown or false, IsPlayerSpell or false }) do
+            if fn then
+                local ok, v = pcall(fn, spell)
+                if ok and v == true then return true end
+            end
+        end
+        return false
+    end
+    for prof in pairs(c.skills or {}) do
+        for _, rec in ipairs(CB.byProf[prof] or {}) do
+            if not c.known[rec.id] and has(rec.id) and MarkKnown(rec) then new = true end
+        end
+    end
+    if new then CB.Changed() end
+end
+
+local catching = false
+local function CatchSoon()
+    if catching or not CB.loaded then return end
+    catching = true
+    C_Timer.After(0.5, function() catching = false; CB.CatchLearned() end)
 end
 
 -- Until 1.18.0 a guild member's recipes, once looked at, were saved as this
@@ -1094,7 +1139,7 @@ function CB.ScanTrainer()
     local db, byName = CraftBenchDB, nil
     local got = false
     for i = 1, GetNumTrainerServices() or 0 do
-        local service = GetTrainerServiceInfo(i)
+        local service, s2, s3 = GetTrainerServiceInfo(i)
         local line, rank = GetTrainerServiceSkillReq(i)
         rank = tonumber(rank)
         if service and rank then
@@ -1114,6 +1159,8 @@ function CB.ScanTrainer()
                 db.taught[rec.id] = { npc = npcID, skill = rank, cost = cost and cost > 0 and cost or nil }
                 rec.skill = rank
                 sources[rec.id] = nil
+                -- "used": the trainer has nothing left to teach here, it is known
+                if s2 == "used" or s3 == "used" then MarkKnown(rec) end
                 got = true
             end
         end
@@ -1126,6 +1173,14 @@ function CB.ScanTrainer()
     db.teachers[npcID] = { name = name, map = map, faction = UnitFactionGroup and UnitFactionGroup("npc") or nil,
         x = x and math.floor(x * 1000 + 0.5) / 10 or nil, y = y and math.floor(y * 1000 + 0.5) / 10 or nil }
     CB.Changed()
+end
+
+-- the trainer's window says so several times in a row
+local scanning = false
+local function ScanTrainerSoon()
+    if scanning then return end
+    scanning = true
+    C_Timer.After(0.5, function() scanning = false; CB.ScanTrainer() end)
 end
 
 function CB.RecipeSource(rec)
@@ -1424,7 +1479,7 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         C_Timer.After(2, CB.ScanBags)
         for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
             "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED",
-            "TRAINER_SHOW" }) do
+            "TRAINER_SHOW", "TRAINER_UPDATE", "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED" }) do
             pcall(self.RegisterEvent, self, e)
         end
         pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -1445,10 +1500,16 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         C_Timer.After(0.5, CB.ScanKnownRecipes)
     elseif event == "TRADE_SKILL_LIST_UPDATE" then
         CB.ScanKnownRecipes()
-    elseif event == "TRAINER_SHOW" then
-        C_Timer.After(0.5, CB.ScanTrainer)
+    elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+        ScanTrainerSoon()
+    elseif event == "NEW_RECIPE_LEARNED" or event == "LEARNED_SPELL_IN_TAB" or event == "LEARNED_SPELL_IN_SKILL_LINE" then
+        CB.CatchLearned(arg1)
+        CatchSoon()
+    elseif event == "SPELLS_CHANGED" then
+        CatchSoon()
     elseif event == "SKILL_LINES_CHANGED" then
         CB.ScanSkills()
+        CB.Changed()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         CB.OnCrafted(arg3)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
