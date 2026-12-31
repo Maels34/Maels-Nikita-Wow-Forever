@@ -80,7 +80,9 @@ local function RecipeSourceTip(owner, rec)
         end
         if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(pid) end
     end
-    if not CB.KnownHere(rec) then GameTooltip:AddLine(" "); GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
+    if not CB.KnownHere(rec) or CB.HasBuyList() then GameTooltip:AddLine(" ") end
+    if not CB.KnownHere(rec) then GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
+    if CB.HasBuyList() then GameTooltip:AddLine(T.BUY_TIP_REC, 0.31, 0.71, 1) end
     GameTooltip:Show()
 end
 
@@ -167,6 +169,12 @@ local function MakeNodeRow(parent)
     r:SetSize(404, 20)
     r.icon = IconButton(r, 16)
     r.text = Text(r, "GameFontHighlightSmall")
+    -- the name acts like the icon: tooltip, Shift-click
+    r.link = CreateFrame("Button", nil, r)
+    r.link:SetScript("OnEnter", function() r.icon:GetScript("OnEnter")(r.icon) end)
+    r.link:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.link:SetScript("OnClick", function() r.icon:GetScript("OnClick")(r.icon) end)
+    r.link:SetAllPoints(r.text)
     r.cost = Text(r, "GameFontHighlightSmall", "RIGHT")
     r.cost:SetPoint("TOPRIGHT", -28, -4)
     r.cost:SetWidth(84)
@@ -194,6 +202,12 @@ local function MakeShopRow(parent)
     r.icon = IconButton(m, 26)
     r.name = Text(m, "GameFontHighlight")
     r.en = Text(m, "GameFontDisableSmall")
+    -- the name acts like the icon: tooltip, Shift-click
+    r.link = CreateFrame("Button", nil, m)
+    r.link:SetScript("OnEnter", function() r.icon:GetScript("OnEnter")(r.icon) end)
+    r.link:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r.link:SetScript("OnClick", function() r.icon:GetScript("OnClick")(r.icon) end)
+    r.link:SetPoint("TOPLEFT", r.name); r.link:SetPoint("BOTTOMRIGHT", r.en)
     r.need = Text(m, "GameFontHighlight", "RIGHT")
     r.need:SetPoint("LEFT", 176, 0); r.need:SetWidth(34)
     r.stock = StockButton(m, 54)
@@ -351,8 +365,15 @@ local function BuildBench(p)
             CB.Changed()
         end,
     }
+    -- everything to buy, to Shopping List AH (only there with that addon)
+    bench.buy = Btn(right, T.BUY_LIST, 110, 24)
+    bench.buy:SetPoint("RIGHT", bench.atr, "LEFT", -6, 0)
+    bench.buy:SetScript("OnClick", function() CB.SendToBuyList(CB.ToBuy(CB.Plan(BenchList(), db.useInv))) end)
+    bench.buy:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.BUY_ALL_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    bench.buy:HookScript("OnLeave", function() GameTooltip:Hide() end)
     bench.clear = Btn(right, T.CLEAR, 130, 24)
-    bench.clear:SetPoint("RIGHT", bench.atr, "LEFT", -6, 0)
     bench.clear:SetScript("OnClick", function()
         local n = #BenchList()
         if n == 0 then return end
@@ -394,6 +415,10 @@ end
 local function RenderBench()
     bench.useInv:SetChecked(db.useInv)
     local list = BenchList()
+    local whole = CB.Plan(list, db.useInv) -- all the recipes shown together
+    bench.buy:SetShown(CB.HasBuyList())
+    bench.clear:ClearAllPoints()
+    bench.clear:SetPoint("RIGHT", CB.HasBuyList() and bench.buy or bench.atr, "LEFT", -6, 0)
     bench.mode:SetText(db.listMode == "prof" and T.LIST_PROF:format(CB.PROF_NAMES[db.prof] or "?") or T.LIST_ALL)
     bench.craftPool:Reset(); bench.nodePool:Reset(); bench.shopPool:Reset()
     local child = bench.listScroll.child
@@ -495,6 +520,8 @@ local function RenderBench()
                     for _, k in ipairs(node.kids or {}) do
                         local nr = bench.nodePool:Get(child)
                         y = y - NodeLine(nr, k, depth, y, child)
+                        local all = whole.agg[k.id]
+                        nr.icon.missing = all and all.buy + all.craft or 0
                         Walk(k, depth + 1)
                     end
                 end
@@ -507,7 +534,7 @@ local function RenderBench()
 
     -- shopping list: what the recipes need directly, and under a material you
     -- craft (bolts…) the materials it takes, like the crafting tree
-    local plan = CB.Plan(list, db.useInv)
+    local plan = whole
     for id, a in pairs(plan.agg) do a.id = id end
     local function shown(a) return a.buy > 0 or a.stock > 0 or a.craft > 0 or CB.Craftable(a.id) end
     local function order(list)

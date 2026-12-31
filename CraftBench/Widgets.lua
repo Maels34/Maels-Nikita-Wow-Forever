@@ -219,6 +219,7 @@ local function ItemTip(owner, id)
         local en = CB.EnName(self.itemID)
         if en and en ~= CB.Name(self.itemID) then GameTooltip:AddLine(en, 0.6, 0.6, 0.6) end
         if self.chatRecipe and not CB.KnownHere((self.chatRecipe())) then GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
+        if self.chatRecipe and CB.HasBuyList() then GameTooltip:AddLine(T.BUY_TIP_REC, 0.31, 0.71, 1) end
         if self.missing and CB.HasBuyList() then GameTooltip:AddLine(T.BUY_TIP, 0.31, 0.71, 1) end
         GameTooltip:Show()
     end)

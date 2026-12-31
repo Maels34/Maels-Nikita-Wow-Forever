@@ -250,10 +250,40 @@ function CB.SendToBuyList(items)
     if n == 0 then say(T.BUY_NONE) end
 end
 
+local function ChatClosed() return not (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) end
+
+-- what a plan has to buy, but what vendors sell, as items for SendToBuyList;
+-- rec: only what goes into that recipe (and into the materials it has crafted)
+function CB.ToBuy(plan, rec)
+    local out, wanted = {}, nil
+    if rec then
+        wanted = {}
+        local function take(id)
+            if wanted[id] or not plan.agg[id] then return end
+            wanted[id] = true
+            for k, a in pairs(plan.agg) do if a.parents[id] then take(k) end end
+        end
+        for _, x in ipairs(rec.re) do take(x[1]) end
+    end
+    for id, a in pairs(plan.agg) do
+        if a.buy > 0 and a.how ~= "vendor" and (not wanted or wanted[id]) then out[#out + 1] = { id, math.ceil(a.buy) } end
+    end
+    table.sort(out, function(p, q) return p[1] < q[1] end)
+    return out
+end
+
+-- a recipe's missing materials to the shopping list. A recipe of the bench counts
+-- with the others there, so a material they share is sent for all of them.
+local function BuyRecipe(rec, qty)
+    local db, entries = CraftBenchDB, { { id = rec.id, qty = qty } }
+    for _, e in ipairs(db.list) do if e.id == rec.id then entries = db.list end end
+    CB.SendToBuyList(CB.ToBuy(CB.Plan(entries, db.useInv), rec))
+end
+
 -- Shift-click on a material: with the chat box closed, to the shopping list;
 -- open, its link in the chat
 function CB.MaterialClick(id, missing)
-    if IsModifiedClick("CHATLINK") and CB.HasBuyList() and not (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) then
+    if IsModifiedClick("CHATLINK") and CB.HasBuyList() and ChatClosed() then
         CB.SendToBuyList({ { id, missing } })
         return true
     end
@@ -297,13 +327,15 @@ function CB.ChatRecipe(rec, qty)
 end
 
 -- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it, Ctrl
--- alone puts a pin on the map where it is learned
+-- alone puts a pin on the map where it is learned. With the chat box closed and
+-- Shopping List AH there, Shift sends its missing materials to that list instead.
 function CB.RecipeClick(rec, qty)
     if IsShiftKeyDown() and IsControlKeyDown() then CB.ChatRecipe(rec, qty) return true end
     if IsControlKeyDown() then CB.PinRecipe(rec) return true end
     -- Shift: the recipe's own link ([Tailoring: Green Silk Pack]), like the game's
     -- and Daylight UI's recipe lists; the made item's link when the game gives none
     if not IsModifiedClick("CHATLINK") then return false end
+    if CB.HasBuyList() and ChatClosed() then BuyRecipe(rec, qty) return true end
     local get = C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink
     local ok, link = pcall(get or error, rec.id)
     if ok and type(link) == "string" and not (issecretvalue and issecretvalue(link)) and link ~= "" then
