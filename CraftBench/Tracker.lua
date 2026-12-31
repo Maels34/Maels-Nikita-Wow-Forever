@@ -121,7 +121,7 @@ local function TrRow(parent)
     r.head:SetPoint("LEFT", 2, 0)
     r.headR = Text(r, "GameFontDisableSmall", "RIGHT")
     r.headR:SetPoint("RIGHT", -2, 0)
-    -- on the materials' header: everything missing, to Shopping List AH
+    -- on the materials' header: everything missing, to Forever - Shopping List
     r.buy = Btn(r, T.BUY_ALL, 70, 18)
     r.buy:SetPoint("LEFT", r.head, "RIGHT", 10, 1)
     r.buy:HookScript("OnEnter", function(self)

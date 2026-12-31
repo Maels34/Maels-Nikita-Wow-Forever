@@ -365,7 +365,7 @@ local function BuildBench(p)
             CB.Changed()
         end,
     }
-    -- everything to buy, to Shopping List AH (only there with that addon)
+    -- everything to buy, to Forever - Shopping List (only there with that addon)
     bench.buy = Btn(right, T.BUY_LIST, 110, 24)
     bench.buy:SetPoint("RIGHT", bench.atr, "LEFT", -6, 0)
     bench.buy:SetScript("OnClick", function() CB.SendToBuyList(CB.ToBuy(CB.Plan(BenchList(), db.useInv))) end)

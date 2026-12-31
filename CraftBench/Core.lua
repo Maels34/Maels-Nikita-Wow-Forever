@@ -230,21 +230,24 @@ function CB.InsertLink(id)
     return true
 end
 
--- Shopping List AH (the Auction House shopping list addon), when it is there
-function CB.HasBuyList()
-    local S = rawget(_G, "ShoppingListAH")
-    return type(S) == "table" and type(S.Add) == "function"
+-- Forever - Shopping List (the Auction House shopping list addon), when it is
+-- there; it was called ShoppingListAH up to 1.2.3
+local function BuyList()
+    local S = rawget(_G, "ForeverShoppingList") or rawget(_G, "ShoppingListAH")
+    return type(S) == "table" and type(S.Add) == "function" and S or nil
 end
+function CB.HasBuyList() return BuyList() ~= nil end
 
 -- sends materials to its current list: items = { {id, missing}, ... }
 function CB.SendToBuyList(items)
-    if not CB.HasBuyList() then return end
+    local S = BuyList()
+    if not S then return end
     local T = ns.UI.T
     local function say(msg) print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg) end
     local n = 0
     for _, x in ipairs(items) do
         if x[1] > 0 and x[2] > 0 then
-            local ok, name = pcall(ShoppingListAH.Add, x[1], x[2])
+            local ok, name = pcall(S.Add, x[1], x[2])
             if ok and name then n = n + 1; say(T.BUY_SENT:format(x[2], CB.ColorName(x[1]), name)) end
         end
     end
@@ -329,7 +332,7 @@ end
 
 -- modified click on a recipe: Ctrl+Shift sends it to chat, Shift links it, Ctrl
 -- alone puts a pin on the map where it is learned. With the chat box closed and
--- Shopping List AH there, Shift sends its missing materials to that list instead.
+-- Forever - Shopping List there, Shift sends its missing materials to that list instead.
 function CB.RecipeClick(rec, qty)
     if IsShiftKeyDown() and IsControlKeyDown() then CB.ChatRecipe(rec, qty) return true end
     if IsControlKeyDown() then CB.PinRecipe(rec) return true end
