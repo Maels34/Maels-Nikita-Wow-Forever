@@ -416,7 +416,7 @@ local function RenderBench()
             if #who > 0 then parts[#parts + 1] = "|cff5fe04a" .. T.KNOWN .. " (" .. table.concat(who, ", ") .. ")|r"
             else parts[#parts + 1] = T.UNKNOWN end
             local s = CB.Skill(rec.prof)
-            if s and s < rec.skill then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
+            if CB.SkillShort(rec) then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
             r.sub:SetText(table.concat(parts, "  ·  "))
             r.sub2:SetText(Money(unit, miss > 0) .. " " .. T.PER_UNIT .. (miss > 0 and ("  ·  |cffff5b3a" .. T.PRICES_MISSING:format(miss) .. "|r") or ""))
             -- 1: left to buy (stock deducted)  2: total without stock  3: AH resale  4: profit
@@ -473,14 +473,13 @@ local function RenderBench()
             local col, status
             if known == nil then col, status = { 0.5, 0.5, 0.5 }, T.ST_UNCHECKED:format(CB.PROF_NAMES[rec.prof] or "")
             elseif not known then col, status = { 1, 0.36, 0.23 }, #who > 0 and T.ST_ALT:format(who[1]) or T.ST_NOT
-            elseif s and s < rec.skill then col, status = { 1, 0.36, 0.23 }, T.ST_SKILL:format(rec.skill)
             elseif can == 0 then col, status = { 1, 0.82, 0 }, T.ST_NOMATS
             else col, status = { 0.37, 0.88, 0.29 }, T.ST_CAN:format(can) end
             r.strip:SetColorTexture(col[1], col[2], col[3], 0.9)
             r.status:SetText(status)
             r.status:SetTextColor(col[1], col[2], col[3])
             -- crafting needs the profession window open on this profession
-            local ok = known ~= false and not (s and s < rec.skill) and can > 0
+            local ok = known ~= false and not CB.SkillShort(rec) and can > 0
             local ready = ok and CB.RecipeInOpenWindow(rec.id)
             if ok and not ready then r.make:SetText(T.MAKE_OPEN:format(CB.PROF_NAMES[rec.prof] or ""))
             else r.make:SetText(rec.spell and T.MAKE_ENCH or (ok and T.MAKE_N:format(n * rec.min)) or T.MAKE) end

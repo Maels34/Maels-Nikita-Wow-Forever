@@ -509,15 +509,23 @@ end
 
 CB.RecipeInOpenWindow = RecipeInOpenWindow
 
+-- Is this character's skill too low for rec? Only asked while the recipe is not
+-- known: a learned recipe can always be crafted, and the book's skill is at times
+-- the one where it turns yellow (Runed Golden Rod: 175, orange and craftable at 162).
+function CB.SkillShort(rec)
+    if CB.KnownHere(rec) then return false end
+    local s = CB.Skill(rec.prof)
+    return s ~= nil and s < rec.skill
+end
+
 -- can this character craft qty items of rec right now?
 -- returns ready (window open, known, skill, materials), crafts to do, reason key
 -- when not ready: "closed" | "nomats" | "skill" | "not" | "unchecked"
 function CB.CraftCheck(rec, qty)
     local known, can = CB.KnownHere(rec), CB.CraftableNow(rec)
-    local s = CB.Skill(rec.prof)
     local n = math.max(1, math.min(can, math.ceil(qty / rec.min)))
     if known == false then return false, n, "not" end
-    if s and s < rec.skill then return false, n, "skill" end
+    if CB.SkillShort(rec) then return false, n, "skill" end
     if can == 0 then return false, n, known == nil and "unchecked" or "nomats" end
     if not RecipeInOpenWindow(rec.id) then return false, n, "closed" end
     return true, n
