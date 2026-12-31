@@ -348,6 +348,44 @@ local miss = { rows = {}, list = {}, source = "all", mySkill = false }
 local MISS_ROW, MISS_VIEW = 32, 440
 local MISS_SOURCES = { "trainer", "vendor", "drop", "world", "quest" }
 
+-- a line for the next rank of a profession (CB.NextRank), above the recipes
+local function RankTip(owner, rank)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(T.RANK_NAME:format(T.RANKS[rank.rank]) .. " - " .. (CB.PROF_NAMES[rank.prof] or "?"))
+    GameTooltip:AddLine(T.RANK_TIP:format(rank.cap - 75), 1, 1, 1, true)
+    if rank.level then GameTooltip:AddLine(T.RANK_LEVEL:format(rank.level), 0.7, 0.7, 0.7) end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine(T.RANK_WHO, rank.kind and U.SRC_TYPES[rank.kind] or T.MISS_OTHER, 1, 0.82, 0, 1, 1, 1)
+    for _, p in ipairs(rank.people) do
+        GameTooltip:AddDoubleLine("  " .. p.name, (p.zone or T.SRC_NOWHERE) .. (p.x and (" (%.1f, %.1f)"):format(p.x, p.y) or ""), 1, 1, 1, 0.7, 0.7, 0.7)
+    end
+    if rank.place then GameTooltip:AddLine(" "); GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
+    GameTooltip:Show()
+end
+
+local function PaintRank(r, rank)
+    r.icon:SetItem(-rank.spell)
+    r.name:SetText("|cffffd100" .. T.RANK_NAME:format(T.RANKS[rank.rank]) .. "|r")
+    local sub = T.RANK_SUB:format(CB.PROF_NAMES[rank.prof] or "?", rank.cap)
+    if rank.level then
+        local short = (UnitLevel("player") or 0) < rank.level
+        sub = sub .. " · " .. (short and "|cffff5b3a" or "") .. T.RANK_LEVEL:format(rank.level) .. (short and "|r" or "")
+    end
+    r.en:SetText(sub)
+    r.skill:SetText(((CB.Skill(rank.prof) or 0) >= rank.skill and "|cff5fe04a" or "|cffff5b3a") .. rank.skill .. "|r")
+    local p = rank.best
+    r.src:SetText((rank.kind and U.SRC_TYPES[rank.kind] or T.MISS_OTHER) .. (p and (" : " .. p.name) or ""))
+    r.who:SetText(p and ((p.zone or T.SRC_NOWHERE) .. (p.x and (" (%.1f, %.1f)"):format(p.x, p.y) or "")
+        .. (#rank.people > 1 and (" " .. T.MISS_OTHERS:format(#rank.people - 1)) or "")) or "")
+    r.pattern = nil
+    r.price:ClearAllPoints()
+    r.price:SetPoint("LEFT", 582, 0)
+    r.price:SetText(rank.cost and rank.kind ~= "quest" and ("|cff9d9d9d" .. (rank.kind == "vendor" and T.MISS_P_VENDOR or T.MISS_P_TRAINER) .. "|r " .. Money(rank.cost)) or "|cff7f7f7f-|r")
+    r.price2:SetText("")
+    r.buy:Hide(); r.add:Hide()
+    r.map:SetShown(rank.place ~= nil)
+end
+
 local function MakeMissRow(parent)
     local r = CreateFrame("Frame", nil, parent)
     r:SetSize(940, MISS_ROW - 2)
@@ -362,9 +400,15 @@ local function MakeMissRow(parent)
     -- over the name and the source: where to learn it, and the clicks of any recipe
     r.hover = CreateFrame("Button", nil, r)
     r.hover:SetPoint("TOPLEFT", 32, 0); r.hover:SetSize(550, MISS_ROW - 2)
-    r.hover:SetScript("OnEnter", function(self) if r.rec then U.RecipeSourceTip(self, r.rec) end end)
+    r.hover:SetScript("OnEnter", function(self)
+        if not r.rec then return end
+        if r.rec.rank then RankTip(self, r.rec) else U.RecipeSourceTip(self, r.rec) end
+    end)
     r.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r.hover:SetScript("OnClick", function() if r.rec then CB.RecipeClick(r.rec, r.rec.min) end end)
+    r.hover:SetScript("OnClick", function()
+        if not r.rec then return end
+        if not r.rec.rank then CB.RecipeClick(r.rec, r.rec.min) elseif IsControlKeyDown() then CB.PinRank(r.rec) end
+    end)
     r.skill = Text(r, "GameFontHighlight", "RIGHT")
     r.skill:SetPoint("LEFT", 310, 0); r.skill:SetWidth(44)
     r.src = Text(r, "GameFontHighlightSmall")
@@ -386,7 +430,7 @@ local function MakeMissRow(parent)
     end
     r.add = button(T.PW_BENCH, 80, T.TO_BENCH, function(x) AddToList(x.rec.id) end)
     r.add:SetPoint("RIGHT", -4, 0)
-    r.map = button(T.MISS_MAP, 60, T.MISS_MAP_TIP, function(x) CB.PinRecipe(x.rec) end)
+    r.map = button(T.MISS_MAP, 60, T.MISS_MAP_TIP, function(x) if x.rec.rank then CB.PinRank(x.rec) else CB.PinRecipe(x.rec) end end)
     r.map:SetPoint("RIGHT", r.add, "LEFT", -4, 0)
     r.buy = button(T.BUY_ALL, 78, T.MISS_BUY_TIP, function(x) CB.SendToBuyList({ { x.pattern, 1 } }) end)
     r.buy:SetPoint("RIGHT", r.map, "LEFT", -4, 0)
@@ -410,7 +454,12 @@ local function PaintMissing()
             local n = first + i
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", 0, -(n - 1) * MISS_ROW)
-            r.bg:SetColorTexture(1, 0.85, 0.5, n % 2 == 0 and 0.05 or 0)
+            r.bg:SetColorTexture(1, 0.85, 0.5, rec.rank and 0.12 or n % 2 == 0 and 0.05 or 0)
+        end
+        if rec and rec.rank then
+            PaintRank(r, rec)
+        elseif rec then
+            r.map:Show()
             r.icon:SetItem(rec.out)
             r.icon.chatRecipe = function() return rec, rec.min end
             r.name:SetText(CB.ColorName(rec.out))
@@ -591,6 +640,21 @@ local function RenderMissing()
     elseif size and #all == 0 then note = #profs == 0 and T.MISS_LIST_OK or ""
     elseif #list == 0 then note = T.MISS_EMPTY end
     miss.note:SetText(note)
+    -- on top, the next rank of the professions shown: of the crafting list, or the chosen one
+    local ranks, done = {}, {}
+    local function rankOf(prof)
+        if done[prof] or (miss.only and not db.missAll and prof ~= miss.only) then return end
+        done[prof] = true
+        local k = CB.NextRank(prof)
+        if not k or (miss.mySkill and (CB.Skill(prof) or 0) < k.skill) then return end
+        if miss.source ~= "all" and miss.source ~= (k.kind or "other") then return end
+        if f ~= "" and not CB.Norm(T.RANK_NAME:format(T.RANKS[k.rank]) .. " " .. (CB.PROF_NAMES[prof] or "")):find(f, 1, true) then return end
+        ranks[#ranks + 1] = k
+    end
+    if db.missAll then rankOf(db.prof)
+    else for _, e in ipairs(db.list) do local rec = CB.recipes[e.id]; if rec and not e.ex then rankOf(rec.prof) end end end
+    table.sort(ranks, function(a, b) return (CB.PROF_NAMES[a.prof] or "") < (CB.PROF_NAMES[b.prof] or "") end)
+    for i, k in ipairs(ranks) do table.insert(list, i, k) end
     miss.scroll.child:SetHeight(math.max(10, #list * MISS_ROW))
     if miss.top or miss.prof ~= db.prof then miss.top, miss.prof = nil, db.prof; miss.scroll:SetVerticalScroll(0) end
     PaintMissing()

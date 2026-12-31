@@ -62,6 +62,7 @@ local DEFAULTS = {
     modes = {},        -- [itemId] = "buy" | "craft" (absent = cheapest)
     manual = {},       -- [itemId] = copper
     taught = {},       -- [recipeId] = {npc, skill, cost}, read at the trainers visited
+    rankTeachers = {}, -- [profession] = { [npcId] = { [rank 1-4] = cost } }, same
     teachers = {},     -- [npcId] = {name, map, x, y, faction}
     useInv = true,
     prof = 197,        -- profession shown in the search
@@ -1138,11 +1139,21 @@ function CB.ScanTrainer()
     if not name then return end
     local db, byName = CraftBenchDB, nil
     local got = false
+    local profOf = {}
+    for prof, n in pairs(CB.PROF_NAMES) do profOf[n] = prof end
     for i = 1, GetNumTrainerServices() or 0 do
         local service, s2, s3 = GetTrainerServiceInfo(i)
         local line, rank = GetTrainerServiceSkillReq(i)
         rank = tonumber(rank)
-        if service and rank then
+        -- the profession itself on sale: a rank of it, told by the skill it asks
+        if service and rank and profOf[service] and profOf[service] == profOf[line] then
+            local prof, k = profOf[service], (rank >= 200 and 4) or (rank >= 125 and 3) or (rank >= 50 and 2) or 1
+            local t = db.rankTeachers[prof] or {}
+            db.rankTeachers[prof] = t
+            t[npcID] = t[npcID] or {}
+            t[npcID][k] = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i))) or 0
+            got = true
+        elseif service and rank then
             if not byName then
                 byName = {}
                 for id, rec in pairs(CB.recipes) do
@@ -1403,8 +1414,113 @@ local function BestPlace(list, kind)
     return best
 end
 
--- Ctrl-click on a recipe this character has not learned: the game's map pin on
--- the place to get it, followed by the on-screen marker, and the map opened there
+-- the game's map pin on a place, followed by the on-screen marker, and the map
+-- opened there; name: what for, kind: "trainer", "vendor"...
+local function PinPlace(name, kind, p)
+    local T = ns.UI.T
+    local function say(msg) print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg) end
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(p.map)
+    local where = string.format("%s, %s (%.1f, %.1f)", p.name, info and info.name or "?", p.x * 100, p.y * 100)
+    local can = UiMapPoint and C_Map.SetUserWaypoint
+        and not (C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(p.map))
+    if not (can and pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p.map, p.x, p.y))) then
+        say(T.PIN_FAIL:format(name, where))
+        return
+    end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+    say(T.PIN_SET:format(name, T["PIN_" .. kind], where))
+    if OpenWorldMap and not InCombatLockdown() then pcall(OpenWorldMap, p.map) end
+end
+
+--------------------------------------------------------------------------------
+-- The next rank of a profession (Journeyman, Expert, Artisan: what lets its skill
+-- go past 75, 150, 225) and who opens it: the trainers visited, OneForAll's list
+-- when it is there, else the book's, whose titles tell (an "Artisan" trainer
+-- teaches up to Expert, a "Master" one up to Artisan).
+--------------------------------------------------------------------------------
+local RANK_CAP = { 75, 150, 225, 300 }
+local RANK_SKILL = { 0, 50, 125, 200 }
+local RANK_SPELLS = { -- the spells of the four ranks
+    [171] = { 2259, 3101, 3464, 11611 }, [164] = { 2018, 3100, 3538, 9785 }, [185] = { 2550, 3102, 3413, 18260 },
+    [333] = { 7411, 7412, 7413, 13920 }, [202] = { 4036, 4037, 4038, 12656 }, [129] = { 3273, 3274, 7924, 10846 },
+    [165] = { 2108, 3104, 3811, 10662 }, [197] = { 3908, 3909, 3910, 12180 }, [186] = { 2575, 2576, 3564, 10248 },
+}
+OFA_PROFS[186] = "Mining"
+local TITLES = { Journeyman = 1, Expert = 2, Artisan = 3, Master = 4 }
+
+function CB.NextRank(prof)
+    local c = CraftBenchDB.chars[CharKey()]
+    local s = c and c.skills and c.skills[prof]
+    if not (s and RANK_SPELLS[prof]) then return nil end
+    local k
+    for i = 1, 4 do if not k and (s[2] or 0) < RANK_CAP[i] then k = i end end
+    if not k or k == 1 then return nil end
+    local fees = OfaTable("PROFESSION_FEES", prof)
+    local info = fees and type(fees.ranks) == "table" and fees.ranks[k] or {}
+    local rank = { rank = k, prof = prof, cap = RANK_CAP[k], spell = RANK_SPELLS[prof][k], skill = info[5] or RANK_SKILL[k],
+        level = info[6] and info[6] > 0 and info[6] or nil, cost = info[4] and info[4] > 0 and info[4] or nil,
+        kind = info.item and "vendor" or info.quest and "quest" or "trainer", people = {} }
+    if not info[1] and (prof == 185 or prof == 129) and k > 2 then rank.kind = nil end -- a book, a quest: not a trainer's
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    local have = {}
+    local function add(id, name, map, x, y, zone, faction)
+        if have[id] or ((faction == "Alliance" or faction == "Horde") and mine and faction ~= mine) then return end
+        have[id] = true
+        local m = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
+        rank.people[#rank.people + 1] = { id = id, name = name, map = map, x = x, y = y, zone = m and m.name or zone }
+    end
+    for id, ranks in pairs(CraftBenchDB.rankTeachers[prof] or {}) do
+        local n = ranks[k] and CraftBenchDB.teachers[id]
+        if n then
+            add(id, n.name, n.map, n.x, n.y, nil, n.faction)
+            if ranks[k] > 0 then rank.cost = ranks[k] end
+        end
+    end
+    local SIDE = { A = "Alliance", H = "Horde" }
+    local ofa = rawget(_G, "OneForAll")
+    if info.npcs then
+        for _, id in ipairs(info.npcs) do
+            local t = type(ofa.PROFESSION_RANK_NPCS) == "table" and ofa.PROFESSION_RANK_NPCS[id]
+            if t then add(id, t[2], t[5], t[6], t[7], t[8], SIDE[t[4]]) end
+        end
+    elseif fees then
+        for _, t in ipairs(OfaTable("PROFESSION_TRAINERS", prof) or {}) do
+            local mask = (fees.trainers and fees.trainers[t[1]]) or (fees.trainerNames and fees.trainerNames[t[2]])
+                or (tostring(t[3]):find("Master", 1, true) and 15) or 1
+            if math.floor(mask / 2 ^ (k - 1)) % 2 == 1 then add(t[1], t[2], t[5], t[6], t[7], t[8], SIDE[t[4]]) end
+        end
+    end
+    if #rank.people == 0 and rank.kind == "trainer" and CB.byProf[prof] then
+        BookRecipe(CB.byProf[prof][1]) -- loads the profession's data
+        local A = rawget(_G, "ForeverRecipeBookData")
+        for id, npc in pairs(A and A.NPCs or {}) do
+            local title, what = tostring(npc.title):match("^(%a+) (.+) Trainer$")
+            if title and what == OFA_PROFS[prof] and (TITLES[title] or 0) >= k then
+                local zone, map, x, y
+                for _, loc in ipairs(npc.locations or {}) do
+                    if loc.coordinates and not x then map, x, y = loc.mapID, loc.coordinates.x, loc.coordinates.y end
+                    zone = zone or (A.Zones and A.Zones[loc.zoneID] and A.Zones[loc.zoneID].name)
+                end
+                add(id, npc.name, map, x, y, zone, npc.faction)
+            end
+        end
+    end
+    table.sort(rank.people, function(a, b) return a.name < b.name end)
+    -- the nearest one first
+    local places = {}
+    for _, p in ipairs(rank.people) do
+        if p.map and p.x then places[#places + 1] = { name = p.name, map = p.map, x = p.x / 100, y = p.y / 100, who = p } end
+    end
+    rank.place = BestPlace(places, "trainer")
+    rank.best = rank.place and rank.place.who or rank.people[1]
+    return rank
+end
+
+function CB.PinRank(rank)
+    if rank.place then PinPlace(ns.UI.T.RANKS[rank.rank] .. " (" .. (CB.PROF_NAMES[rank.prof] or "?") .. ")", rank.kind, rank.place) end
+end
+
+-- Ctrl-click on a recipe this character has not learned: a pin on the place to get it
 function CB.PinRecipe(rec)
     local T = ns.UI.T
     local function say(msg) print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg) end
@@ -1418,17 +1534,7 @@ function CB.PinRecipe(rec)
         say(T.PIN_NONE:format(name) .. (src and src.summary and src.summary ~= "" and (" " .. src.summary) or ""))
         return
     end
-    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(p.map)
-    local where = string.format("%s, %s (%.1f, %.1f)", p.name, info and info.name or "?", p.x * 100, p.y * 100)
-    local can = UiMapPoint and C_Map.SetUserWaypoint
-        and not (C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(p.map))
-    if not (can and pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p.map, p.x, p.y))) then
-        say(T.PIN_FAIL:format(name, where))
-        return
-    end
-    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-    say(T.PIN_SET:format(name, T["PIN_" .. kind], where))
-    if OpenWorldMap and not InCombatLockdown() then pcall(OpenWorldMap, p.map) end
+    PinPlace(name, kind, p)
 end
 
 --------------------------------------------------------------------------------
