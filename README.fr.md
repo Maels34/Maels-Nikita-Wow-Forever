@@ -10,6 +10,7 @@ Une petite collection d'addons World of Warcraft conçus pour **WoW Forever** (m
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Enregistre les points de récolte et les affiche sur la carte et la minicarte |
 | [Règle de carte (Map Ruler)](#règle-de-carte-map-ruler) | 1.3.0 | Mesure les distances sur la carte du monde |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Affiche le % de niveau rapporté par chaque quête suivie |
+| [Liste d'achat (Shopping List)](#liste-dachat-shopping-list) | 1.2.2 | Des listes d'achat dans l'hôtel des ventes : achat depuis la liste, prix max, listes récurrentes |
 | [Tout déséquiper (Strip Gear)](#tout-déséquiper-strip-gear) | 1.0.4 | Un bouton pour retirer tout son équipement et le remettre |
 | [Quel addon ? (Which Addon?)](#quel-addon--which-addon) | 1.1.0 | Survolez un élément de l'interface pour savoir à quel addon il appartient |
 
@@ -28,7 +29,7 @@ Planifie tes fabrications : ce qu'elles coûtent en matériaux, ce qu'il te rest
 **L'établi** (`/etabli`, bouton de la minicarte, raccourci clavier, ou l'onglet de la fenêtre de métier)
 - Cherche n'importe quelle recette en français ou en anglais, choisis la quantité, ajoute-la à la liste de fabrication. Une liste commune à tous les métiers, ou seulement celle du métier choisi.
 - Chaque carte : coût à l'unité, ce qu'il reste à acheter stock déduit, total sans stock, revente HV après la taxe de 5 % et bénéfice. Survole le nom pour savoir où apprendre la recette (maîtres de ta faction avec zone, coordonnées et prix, marchands, butins, quêtes…) et le prix d'un patron à l'HV.
-- D'un coup d'œil, une bande de couleur et un état indiquent si ce personnage peut la fabriquer maintenant (vert, avec combien), la connaît mais manque de matériaux (jaune), ou ne la connaît pas ou n'a pas le niveau (rouge, avec le reroll qui la connaît). « Fabriquer ×N » lance la fabrication, fenêtre du métier ouverte.
+- D'un coup d'œil, une bande de couleur et un état indiquent si ce personnage peut la fabriquer maintenant (vert, avec combien), la connaît mais manque de matériaux (jaune), ou ne la connaît pas (rouge, avec le reroll qui la connaît). « Fabriquer ×N » lance la fabrication, fenêtre du métier ouverte.
 - Arbre de fabrication, et liste de courses en arbre : les composants fabriqués (rouleaux d'étoffe…) affichent leurs matériaux dessous, avec acheter ou fabriquer à l'unité et ce que l'option la moins chère fait économiser. La fabrication n'est proposée que pour les métiers de tes personnages, et tu peux forcer l'un ou l'autre. Liste d'achat Auctionator en un clic, « Vider la liste ».
 - Chaque fabrication décompte la recette dans la liste, qui en sort une fois tout fabriqué.
 - Stock réel : les sacs de tous tes personnages, et la banque à chaque ouverture.
@@ -67,6 +68,19 @@ Mesure les distances sur la carte du monde, entre deux points ou le long d'un tr
 ## Quest XP Percent
 
 Affiche le pourcentage de niveau que rapporte chaque quête suivie, en cours ou prête à être rendue, et ajoute des boutons de suivi rapide au journal de quêtes. Fonctionne avec le suivi et le journal de Blizzard, ou ceux de DaylightUI. Dans la fenêtre des PNJ de DaylightUI, les quêtes proposées l'affichent aussi (Questie recommandé). Avec Questie, les quêtes dans les infobulles de ses icônes sur la carte aussi.
+
+## Liste d'achat (Shopping List)
+
+Des listes d'achat dans un onglet de la fenêtre de l'hôtel des ventes. Fonctionne avec l'hôtel des ventes de Blizzard et celui de DaylightUI, où l'onglet se place à gauche d'« Acheter ».
+
+- Plusieurs listes nommées, communes à tous vos personnages. Chaque objet affiche la quantité voulue, achetée et possédée, son prix, votre prix max et le total restant à payer.
+- Ajoutez un objet en tapant `20 Etoffe de lin`, avec Maj + clic ou en le glissant depuis les sacs, depuis l'objet ouvert à l'hôtel des ventes, depuis un texte, ou depuis l'Établi de l'artisan (matériaux manquants).
+- Achetez sans quitter la liste : « Acheter le suivant » cherche l'objet, affiche le total, et achète une fois que vous confirmez. Chaque achat demande vos deux clics, rien ne s'achète tout seul.
+- Prix max par objet : les annonces plus chères ne sont jamais achetées depuis la liste.
+- Les achats se décomptent tout seuls, quelle que soit la fenêtre d'hôtel des ventes utilisée.
+- Listes récurrentes (consommables de raid…) : elles gardent leurs objets, se relancent en un clic, et comptent combien de fois elles ont été achetées en entier.
+- Glissez un objet sur une autre liste pour le déplacer, avec Ctrl pour le copier. Export et import d'une liste en texte.
+- Dossier : `ShoppingListAH`. Pas de commande : ouvrez l'hôtel des ventes. Auctionator est facultatif (prix).
 
 ## Tout déséquiper (Strip Gear)
 

@@ -10,6 +10,7 @@ A small collection of World of Warcraft addons made for **WoW Forever** (12.1 en
 | [GatherMate Forever](#gathermate-forever) | 1.0.0 | Records gathering nodes and shows them on the world map and minimap |
 | [Map Ruler](#map-ruler) | 1.3.0 | Measures distances on the world map |
 | [Quest XP Percent](#quest-xp-percent) | 1.7.0 | Shows the % of a level each tracked quest gives |
+| [Shopping List](#shopping-list) | 1.2.2 | Shopping lists inside the Auction House: buy from the list, max price, recurring lists |
 | [Strip Gear](#strip-gear) | 1.0.4 | One button to take off all your gear and put it back on |
 | [Which Addon?](#which-addon) | 1.1.0 | Hover any UI element to see which addon owns it |
 
@@ -28,7 +29,7 @@ Plan your crafts: what they cost in materials, what you still have to buy once y
 **The bench** (`/craftbench`, minimap button, key binding, or the tab on the profession window)
 - Search any recipe in English or French, set the quantity, add it to the crafting list. One list for all professions, or only the chosen one.
 - Each card: cost per unit, what is left to buy with your stock deducted, total without stock, AH resale after the 5% cut and profit. Hover the name to see where the recipe is learned (trainers of your faction with zone, coordinates and fee, vendors, drops, quests…) and a pattern's AH price.
-- At a glance, a coloured strip and a status tell whether this character can craft it now (green, with how many), knows it but lacks materials (yellow), or does not know it or lacks the skill (red, with the alt who knows it). "Craft ×N" crafts while the profession window is open.
+- At a glance, a coloured strip and a status tell whether this character can craft it now (green, with how many), knows it but lacks materials (yellow), or does not know it (red, with the alt who knows it). "Craft ×N" crafts while the profession window is open.
 - Crafting tree, and a shopping list shown as a tree: crafted reagents (bolts of cloth…) show their materials underneath, with buy vs craft per unit and what the cheaper option saves. Crafting is only offered for professions your characters have, and you can force either. One-click Auctionator shopping list, "Clear the list".
 - Each craft you make counts the recipe down; it leaves the list once all are made.
 - Real stock: the bags of every character, and the bank whenever you open it.
@@ -67,6 +68,19 @@ Measure distances on the world map, between two points or along a path of points
 ## Quest XP Percent
 
 Shows how much of your level each tracked quest gives, in progress or ready to turn in, and adds quick tracking buttons to the quest log. Works with Blizzard's quest tracker and log, or DaylightUI's. In DaylightUI's NPC window, the quests an NPC offers show it too (Questie recommended). With Questie, so do the quests in its map icons' tooltips.
+
+## Shopping List
+
+Shopping lists in a tab of the Auction House window. Works with Blizzard's Auction House and with DaylightUI's, where the tab sits left of "Buy".
+
+- Several named lists, shared by all your characters. Each item shows what you want, what you bought, what you own, its price, your max price and the total left to pay.
+- Add an item by typing `20 Linen Cloth`, Shift-clicking or dragging it from your bags, from the item open in the Auction House, from a text, or from Craft Bench (missing materials).
+- Buy without leaving the list: "Buy the next one" finds the item, shows the total, and buys once you confirm. Every purchase takes your own two clicks, nothing is ever bought by itself.
+- Max price per item: dearer auctions are never bought from the list.
+- Purchases count down by themselves, from any Auction House window.
+- Recurring lists (raid supplies…): they keep their items, start again in one click, and count how many times they were bought in full.
+- Drag an item onto another list to move it, with Ctrl to copy it. Export and import a list as text.
+- Folder: `ShoppingListAH`. No command: open the Auction House. Auctionator is optional (prices).
 
 ## Strip Gear
 

@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: Shopping List
+## Title-frFR: Liste d'achat
+## Notes: Shopping lists inside the Auction House window: several named lists, prices, purchase tracking, Craft Bench import. Works with Blizzard's Auction House and DaylightUI's.
+## Notes-frFR: Des listes d'achat dans la fenêtre de l'hôtel des ventes : plusieurs listes nommées, prix, suivi des achats, import depuis l'Établi de l'artisan. Fonctionne avec l'hôtel des ventes de Blizzard et celui de DaylightUI.
+## Author: Maels Nikita
+## Version: 1.2.2
+## Category: Auction House
+## Category-frFR: Hôtel des ventes
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+## OptionalDeps: DaylightUI, DaylightUI_AuctionHouse, Auctionator, CraftBench
+## SavedVariables: ShoppingListAHDB
+
+Locale.lua
+Core.lua
+Names.lua
+Prices.lua
+Track.lua
+Shop.lua
+Dialog.lua
+Drag.lua
+Daylight.lua
+Blizzard.lua
