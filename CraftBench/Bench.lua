@@ -400,7 +400,7 @@ local function NodeLine(r, node, depth, y, parent)
     if node.how == "craft" then tag = NODE_TAG.craft:format(T.CRAFT, node.crafts)
     elseif node.how == "stock" then tag = NODE_TAG.stock:format(T.STOCK)
     elseif node.missing then tag = "|cffff5b3a?|r"
-    else tag = (NODE_TAG[node.how] or "%s"):format(T.SRC[node.how] or T.BUY) end
+    else tag = (NODE_TAG[node.how] or "%s"):format(CB.SourceName(node.how, node.id) or T.BUY) end
     if node.stock and node.how ~= "stock" then tag = tag .. "  " .. NODE_TAG.stock:format(node.stock .. " " .. T.STOCK) end
     r.text:SetText("|cffffd100" .. node.qty .. "×|r " .. CB.ColorName(node.id) .. "  " .. tag)
     r.cost:SetText(node.how == "stock" and "" or Money(node.missing and node.cost == 0 and nil or node.cost, node.missing and node.cost > 0))
@@ -621,7 +621,7 @@ local function RenderBench()
         r.get:SetScript("OnLeave", function() GameTooltip:Hide() end)
         local price, src = CB.Price(id)
         r.price.text:SetText(Money(price))
-        r.price.src:SetText(T.SRC[src or "none"])
+        r.price.src:SetText(CB.SourceName(src, id))
         r.price:SetScript("OnClick", function() EditPrice(id) end)
         if a.missing then missing = missing + 1 end
         if a.craft > 0 and a.buy == 0 then r.cost:SetText("|cff9d9d9d" .. T.SEE_BELOW .. "|r") else r.cost:SetText(Money(a.missing and a.cost == 0 and nil or a.cost, a.missing and a.cost > 0)) end

@@ -385,14 +385,51 @@ local function AtrCall(fn, id)
     if ok and type(v) == "number" and v > 0 then return v end
 end
 
-function CB.AuctionPrice(id) return AtrCall("GetAuctionPriceByItemID", id) end
+-- DaylightUI's Auction House module keeps prices of its own (its documented
+-- DaylightUI.AuctionPrices): used for what Auctionator does not know
+local function Daylight()
+    local D = rawget(_G, "DaylightUI")
+    local P = type(D) == "table" and D.AuctionPrices
+    return type(P) == "table" and type(P.Item) == "function" and P or nil
+end
+-- fn "Item": price, when it was seen; "Vendor": price
+local function DaylightCall(fn, id)
+    local P = Daylight()
+    if not (P and P[fn]) or not id or id < 0 then return nil end
+    local ok, v, at = pcall(P[fn], id)
+    if ok and type(v) == "number" and v > 0 then return v, at end
+end
+-- any addon that knows the Auction House's prices?
+function CB.HasAuctionPrices() return CB.HasAuctionator() or Daylight() ~= nil end
+
+-- Auctionator's price, else DaylightUI's. Second result: whose, "atr" or "dui".
+function CB.AuctionPrice(id)
+    local v = AtrCall("GetAuctionPriceByItemID", id)
+    if v then return v, "atr" end
+    v = DaylightCall("Item", id)
+    if v then return v, "dui" end
+end
+-- in days, of the price above
 function CB.AuctionAge(id)
+    local _, whose = CB.AuctionPrice(id)
+    if whose == "dui" then
+        local _, at = DaylightCall("Item", id)
+        local now = GetServerTime and GetServerTime() or time()
+        return type(at) == "number" and math.max(0, math.floor((now - at) / 86400)) or nil
+    end
     local a = Atr()
-    if not (a and a.GetAuctionAgeByItemID) or (id and id < 0) then return nil end
+    if whose ~= "atr" or not a.GetAuctionAgeByItemID then return nil end
     local ok, v = pcall(a.GetAuctionAgeByItemID, ATR_ID, id)
     return ok and type(v) == "number" and v or nil
 end
-function CB.VendorPrice(id) return AtrCall("GetVendorPriceByItemID", id) or VENDOR[id] end
+function CB.VendorPrice(id)
+    return AtrCall("GetVendorPriceByItemID", id) or (DaylightCall("Vendor", id)) or VENDOR[id]
+end
+-- the name of a price's source (CB.Price's second result)
+function CB.SourceName(src, id)
+    if src == "ah" and select(2, CB.AuctionPrice(id)) == "dui" then return "DaylightUI" end
+    return ns.UI.T.SRC[src or "none"]
+end
 
 -- returns copper (or nil), source ("manual" | "vendor" | "ah")
 function CB.Price(id)

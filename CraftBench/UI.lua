@@ -296,7 +296,7 @@ local function RenderInventory()
         y = y - 46
     end
     inv.charScroll.child:SetHeight(math.max(10, -y))
-    inv.atr:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
+    inv.atr:SetText(CB.HasAuctionPrices() and "" or T.NO_ATR)
 
     -- reagents of the selected profession
     inv.prof:SetText(CB.PROF_NAMES[db.prof] or "?")
@@ -322,7 +322,7 @@ local function RenderInventory()
         r.en:SetText(en and en ~= CB.Name(id) and en or "")
         local price, src = CB.Price(id)
         r.price.text:SetText(Money(price))
-        local s = T.SRC[src or "none"]
+        local s = CB.SourceName(src, id)
         if src == "ah" then
             local age = CB.AuctionAge(id)
             if age then s = s .. " · " .. (age == 0 and T.AGE0 or T.AGE:format(age)) end
@@ -827,7 +827,7 @@ function CB.Refresh()
         b.text:SetText(labels[i])
         b.count:SetText(counts[i] and counts[i] > 0 and counts[i] or "")
     end
-    atrNote:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
+    atrNote:SetText(CB.HasAuctionPrices() and "" or T.NO_ATR)
     if page == 1 then RenderBench() elseif page == 2 then RenderCompare() elseif page == 3 then RenderInventory() else RenderMissing() end
 end
 
