@@ -208,17 +208,13 @@ function CB.RefreshTracker()
             local d = CB.OwnedDetail(a.id)
             local have = d.here + d.other
             local name = CB.ColorName(a.id)
-            if a.craft > 0 then name = name .. "  |cff3d9cff" .. T.CRAFT .. " " .. a.craft .. "|r" end
-            -- under a crafted material: what the ones you own already hold counts on
-            -- both sides (40 bolts of 78 owned: 160 cloth done out of 312)
-            local need, done = a.need, not a.direct and plan.done[a.id] or 0
-            if done > 0 then
-                have, need = have + done, need + done
-                name = name .. "  |cff9d9d9d" .. T.TR_DONE:format(done) .. "|r"
-            end
+            if a.craft > 0 then name = name .. "  |cff3d9cff" .. T.CRAFT .. " " .. a.craft .. "|r"
+            -- need is what the crafts left to do take (owned bolts are deducted):
+            -- say how many are still to find
+            elseif have < a.need then name = name .. "  |cffff9d3a" .. T.TR_LEFT:format(a.need - have) .. "|r" end
             r.name:SetText(name)
-            local ok = have >= need
-            r.val:SetText((ok and "|cff5fe04a" or (have > 0 and "|cffffd100" or "|cffff5b3a")) .. have .. "|r |cff9d9d9d/|r " .. need)
+            local ok = have >= a.need
+            r.val:SetText((ok and "|cff5fe04a" or (have > 0 and "|cffffd100" or "|cffff5b3a")) .. have .. "|r |cff9d9d9d/|r " .. a.need)
             r.check:SetShown(ok and depth == 0)
             if depth >= 2 then return end
             local kids = {}
