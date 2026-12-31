@@ -219,6 +219,7 @@ local function ItemTip(owner, id)
         local en = CB.EnName(self.itemID)
         if en and en ~= CB.Name(self.itemID) then GameTooltip:AddLine(en, 0.6, 0.6, 0.6) end
         if self.chatRecipe and not CB.KnownHere((self.chatRecipe())) then GameTooltip:AddLine(T.PIN_TIP, 0.31, 0.71, 1) end
+        if self.missing and CB.HasBuyList() then GameTooltip:AddLine(T.BUY_TIP, 0.31, 0.71, 1) end
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -238,11 +239,14 @@ local function IconButton(parent, size)
     -- rec, qty, set after SetItem) Ctrl+Shift-click sends it with its materials
     -- and Ctrl-click pins on the map where it is learned
     b:SetScript("OnClick", function(self)
-        if self.chatRecipe then CB.RecipeClick(self.chatRecipe()) else CB.InsertLink(self.itemID) end
+        if self.chatRecipe then CB.RecipeClick(self.chatRecipe())
+        elseif self.missing then CB.MaterialClick(self.itemID, self.missing)
+        else CB.InsertLink(self.itemID) end
     end)
+    -- missing: on a material, how many are to buy (set after SetItem)
     function b:SetItem(id)
         self.itemID = id
-        self.chatRecipe = nil
+        self.chatRecipe, self.missing = nil, nil
         self.tex:SetTexture(CB.Icon(id))
         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[CB.Quality(id)]
         if c then self.border:SetVertexColor(c.r, c.g, c.b) else self.border:SetVertexColor(1, 1, 1) end

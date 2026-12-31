@@ -559,6 +559,7 @@ local function RenderBench()
         anchor[row.depth] = sy - 17
         for d = row.depth + 2, 4 do anchor[d] = nil end
         r.icon:SetItem(id)
+        r.icon.missing = a.buy + a.craft
         r.name:SetText(CB.ColorName(id))
         local en = CB.EnName(id)
         r.en:SetText(en and en ~= CB.Name(id) and en or "")

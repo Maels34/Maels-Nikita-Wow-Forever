@@ -121,12 +121,20 @@ local function TrRow(parent)
     r.head:SetPoint("LEFT", 2, 0)
     r.headR = Text(r, "GameFontDisableSmall", "RIGHT")
     r.headR:SetPoint("RIGHT", -2, 0)
+    -- on the materials' header: everything missing, to Shopping List AH
+    r.buy = Btn(r, T.BUY_ALL, 70, 18)
+    r.buy:SetPoint("LEFT", r.head, "RIGHT", 10, 1)
+    r.buy:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.BUY_ALL_TIP, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    r.buy:HookScript("OnLeave", function() GameTooltip:Hide() end)
     r.line = r:CreateTexture(nil, "ARTWORK")
     r.line:SetPoint("BOTTOMLEFT"); r.line:SetPoint("BOTTOMRIGHT"); r.line:SetHeight(1)
     r.line:SetColorTexture(0.75, 0.6, 0.3, 0.5)
     function r:Kind(kind, depth)
         local isHead, isRec, isMat = kind == "head", kind == "rec", kind == "mat"
         self.head:SetShown(isHead); self.headR:SetShown(isHead); self.line:SetShown(isHead)
+        self.buy:Hide()
         self.icon:SetShown(not isHead); self.name:SetShown(not isHead); self.link:SetShown(not isHead)
         self.minus:SetShown(isRec); self.play:SetShown(isRec); self.plus:SetShown(isRec); self.qty:SetShown(isRec); self.del:SetShown(isRec)
         self.val:SetShown(isMat); self.valHover:SetShown(isMat)
@@ -209,6 +217,9 @@ local function RefreshWindow(tr)
         end
         y = y - 4
         h = row("head"); h.head:SetText(T.TR_MATS); h.headR:SetText(T.TR_HAVE)
+        local missing = {} -- { {id, how many}, ... } to buy, but what vendors sell
+        h.buy:SetShown(CB.HasBuyList())
+        h.buy:SetScript("OnClick", function() CB.SendToBuyList(missing) end)
         -- materials: direct reagents, with what a crafted one is made of underneath
         local plan = CB.Plan(tracked, db.useInv)
         for id, a in pairs(plan.agg) do a.id = id end
@@ -227,6 +238,8 @@ local function RefreshWindow(tr)
             r.icon:SetItem(a.id)
             local d = CB.OwnedDetail(a.id)
             local have = d.here + d.other
+            r.icon.missing = math.max(0, a.need - have)
+            if a.craft == 0 and have < a.need and a.how ~= "vendor" then missing[#missing + 1] = { a.id, a.need - have } end
             local name = CB.ColorName(a.id)
             if a.craft > 0 then name = name .. "  |cff3d9cff" .. T.CRAFT .. " " .. a.craft .. "|r"
             -- need is what the crafts left to do take (owned bolts are deducted):

@@ -229,6 +229,37 @@ function CB.InsertLink(id)
     return true
 end
 
+-- Shopping List AH (the Auction House shopping list addon), when it is there
+function CB.HasBuyList()
+    local S = rawget(_G, "ShoppingListAH")
+    return type(S) == "table" and type(S.Add) == "function"
+end
+
+-- sends materials to its current list: items = { {id, missing}, ... }
+function CB.SendToBuyList(items)
+    if not CB.HasBuyList() then return end
+    local T = ns.UI.T
+    local function say(msg) print("|cff4fb5ff" .. L.TITLE .. "|r " .. msg) end
+    local n = 0
+    for _, x in ipairs(items) do
+        if x[1] > 0 and x[2] > 0 then
+            local ok, name = pcall(ShoppingListAH.Add, x[1], x[2])
+            if ok and name then n = n + 1; say(T.BUY_SENT:format(x[2], CB.ColorName(x[1]), name)) end
+        end
+    end
+    if n == 0 then say(T.BUY_NONE) end
+end
+
+-- Shift-click on a material: with the chat box closed, to the shopping list;
+-- open, its link in the chat
+function CB.MaterialClick(id, missing)
+    if IsModifiedClick("CHATLINK") and CB.HasBuyList() and not (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()) then
+        CB.SendToBuyList({ { id, missing } })
+        return true
+    end
+    return CB.InsertLink(id)
+end
+
 -- Ctrl+Shift-click: the recipe and what qty of it takes, sent to the chat
 -- channel the chat box is open on, one line per material:
 --   [Green Silk Pack] ×3 - materials:
