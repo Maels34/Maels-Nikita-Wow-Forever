@@ -162,13 +162,18 @@ local function SetProf(id)
     CB.Changed()
 end
 
+local function ProfIds()
+    local ids = {}
+    for id in pairs(CB.byProf) do if CB.PROF_NAMES[id] then ids[#ids + 1] = id end end
+    table.sort(ids, function(a, b) return CB.PROF_NAMES[a] < CB.PROF_NAMES[b] end)
+    return ids
+end
+
 local function BuildProfButton(parent)
     profBtn = Btn(parent, "", 150, 24)
     profBtn:SetPoint("LEFT", search, "RIGHT", 12, 0)
     profBtn:SetScript("OnClick", function(self)
-        local ids = {}
-        for id in pairs(CB.byProf) do if CB.PROF_NAMES[id] then ids[#ids + 1] = id end end
-        table.sort(ids, function(a, b) return CB.PROF_NAMES[a] < CB.PROF_NAMES[b] end)
+        local ids = ProfIds()
         if MenuUtil and MenuUtil.CreateContextMenu then
             MenuUtil.CreateContextMenu(self, function(_, root)
                 for _, id in ipairs(ids) do
@@ -444,12 +449,19 @@ local function BuildMissing(p)
         GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(T.MISS_MODE_TIP, 1, 1, 1, true); GameTooltip:Show()
     end)
     miss.mode:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    -- the list mixes professions: all by level, grouped, or one of them
+    -- the list mixes professions: all by level, grouped, or one of them. The whole
+    -- of a profession: which one (the window's own button is hidden on this page)
     miss.profs = Btn(box, "", 150, 22)
     miss.profs:SetPoint("LEFT", miss.mode, "RIGHT", 6, 0)
     miss.profs:SetScript("OnClick", function(self)
         if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
         MenuUtil.CreateContextMenu(self, function(_, root)
+            if db.missAll then
+                for _, id in ipairs(ProfIds()) do
+                    root:CreateRadio(CB.PROF_NAMES[id], function() return db.prof == id end, function() SetProf(id) end)
+                end
+                return
+            end
             local function add(label, only, group)
                 root:CreateRadio(label, function() return miss.only == only and (only ~= nil or (db.missGroup or false) == group) end, function()
                     miss.only = only
@@ -516,7 +528,7 @@ local function RenderMissing()
     local all, unread, size
     if db.missAll then all = CB.MissingRecipes(db.prof) else all, unread, size = CB.MissingInList() end
     miss.head:SetText(T.MISS_HEAD)
-    miss.mode:SetText(db.missAll and T.MISS_MODE_ALL:format(name) or T.MISS_MODE_LIST)
+    miss.mode:SetText(db.missAll and T.MISS_MODE_ALL or T.MISS_MODE_LIST)
     miss.count:SetText(not all and "" or db.missAll and T.MISS_COUNT:format(#all, #(CB.byProf[db.prof] or {})) or T.MISS_COUNT_LIST:format(#all))
     local profs = {}
     for prof in pairs(unread or {}) do profs[#profs + 1] = CB.PROF_NAMES[prof] or "?" end
@@ -533,8 +545,7 @@ local function RenderMissing()
         if miss.only and not present[miss.only] then miss.only = nil end
     end
     miss.inList = inList
-    miss.profs:SetShown(not db.missAll)
-    miss.profs:SetText(miss.only and CB.PROF_NAMES[miss.only] or db.missGroup and T.MISS_GROUP or T.MISS_PROFS)
+    miss.profs:SetText(db.missAll and name or miss.only and CB.PROF_NAMES[miss.only] or db.missGroup and T.MISS_GROUP or T.MISS_PROFS)
     local f = CB.Norm(miss.filter:GetText())
     local list = {}
     for _, rec in ipairs(all or {}) do
@@ -579,6 +590,10 @@ local function SetPage(i)
     PanelTemplates_SetTab(frame, i)
     if CB.ApplySkin then CB.ApplySkin() end
     for k, pg in ipairs(pages) do pg:SetShown(k == i) end
+    -- the missing recipes have their own filter and profession button
+    search:SetShown(i ~= 4)
+    profBtn:SetShown(i ~= 4)
+    if i == 4 then search:SetText(""); search:ClearFocus(); sugg:Hide() end
     if search and search.Instructions then
         search.Instructions:SetText(i == 2 and (FR and "Ajouter au comparateur…" or "Add to comparison…") or T.SEARCH)
     end
