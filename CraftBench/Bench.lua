@@ -438,8 +438,13 @@ local function RenderBench()
             r.srcHover:SetScript("OnEnter", function(self) RecipeSourceTip(self, rec) end)
             local parts = { (CB.PROF_NAMES[rec.prof] or "") .. " " .. rec.skill }
             local who = CB.KnownBy(rec.id)
+            local known, can = CB.KnownHere(rec), CB.CraftableNow(rec)
+            -- a profession this character does not have: nothing to open
+            if known == nil and not CB.Skill(rec.prof) then known = false end
+            -- never read: asked on this line, too long for the corner of the card
+            if known == nil then parts[#parts + 1] = "|cffffd100" .. T.ST_UNCHECKED:format(CB.PROF_NAMES[rec.prof] or "") .. "|r" end
             if #who > 0 then parts[#parts + 1] = "|cff5fe04a" .. T.KNOWN .. " (" .. table.concat(who, ", ") .. ")|r"
-            else parts[#parts + 1] = T.UNKNOWN end
+            elseif known ~= nil then parts[#parts + 1] = T.UNKNOWN end
             local s = CB.Skill(rec.prof)
             if CB.SkillShort(rec) then parts[#parts + 1] = "|cffff5b3a" .. T.YOUR_SKILL:format(s) .. "|r" end
             r.sub:SetText(table.concat(parts, "  ·  "))
@@ -493,10 +498,9 @@ local function RenderBench()
                 r.guild:Hide()
             end
             -- can this character craft it? strip, status and the Craft button
-            local known, can = CB.KnownHere(rec), CB.CraftableNow(rec)
             local n = math.max(1, math.min(can, math.ceil(e.qty / rec.min)))
             local col, status
-            if known == nil then col, status = { 0.5, 0.5, 0.5 }, T.ST_UNCHECKED:format(CB.PROF_NAMES[rec.prof] or "")
+            if known == nil then col, status = { 0.5, 0.5, 0.5 }, ""
             elseif not known then col, status = { 1, 0.36, 0.23 }, #who > 0 and T.ST_ALT:format(who[1]) or T.ST_NOT
             elseif can == 0 then col, status = { 1, 0.82, 0 }, T.ST_NOMATS
             else col, status = { 0.37, 0.88, 0.29 }, T.ST_CAN:format(can) end
@@ -508,6 +512,10 @@ local function RenderBench()
             local ready = ok and CB.RecipeInOpenWindow(rec.id)
             if ok and not ready then r.make:SetText(T.MAKE_OPEN:format(CB.PROF_NAMES[rec.prof] or ""))
             else r.make:SetText(rec.spell and T.MAKE_ENCH or (ok and T.MAKE_N:format(n * rec.min)) or T.MAKE) end
+            -- "Open <profession>" can be longer than the button
+            local w = math.max(116, math.min(170, math.ceil(r.make:GetTextWidth() or 0) + 20))
+            r.make:SetWidth(w)
+            r.cost:SetWidth(404 - 8 - w - 48 - 6)
             r.make:SetEnabled(ready and true or false)
             r.make:SetScript("OnClick", function()
                 local res = CB.Craft(rec, n)
