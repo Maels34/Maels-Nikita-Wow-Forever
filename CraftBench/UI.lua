@@ -169,24 +169,27 @@ local function ProfIds()
     return ids
 end
 
+-- the choice of the profession, opened from a button
+local function ProfMenu(owner)
+    local ids = ProfIds()
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        MenuUtil.CreateContextMenu(owner, function(_, root)
+            for _, id in ipairs(ids) do
+                local n = #CB.byProf[id]
+                root:CreateRadio(CB.PROF_NAMES[id] .. " (" .. n .. ")", function() return db.prof == id end, function() SetProf(id) end)
+            end
+        end)
+    else
+        local nextId = ids[1]
+        for i, id in ipairs(ids) do if id == db.prof then nextId = ids[i % #ids + 1] end end
+        SetProf(nextId)
+    end
+end
+
 local function BuildProfButton(parent)
     profBtn = Btn(parent, "", 150, 24)
     profBtn:SetPoint("LEFT", search, "RIGHT", 12, 0)
-    profBtn:SetScript("OnClick", function(self)
-        local ids = ProfIds()
-        if MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(self, function(_, root)
-                for _, id in ipairs(ids) do
-                    local n = #CB.byProf[id]
-                    root:CreateRadio(CB.PROF_NAMES[id] .. " (" .. n .. ")", function() return db.prof == id end, function() SetProf(id) end)
-                end
-            end)
-        else
-            local nextId = ids[1]
-            for i, id in ipairs(ids) do if id == db.prof then nextId = ids[i % #ids + 1] end end
-            SetProf(nextId)
-        end
-    end)
+    profBtn:SetScript("OnClick", ProfMenu)
 end
 --------------------------------------------------------------------------------
 -- Page 3: inventory & prices
@@ -253,9 +256,13 @@ local function BuildInventory(p)
     right:SetSize(640, 520)
     local h2 = Header(right, T.PRICES)
     h2:SetPoint("TOPLEFT", 12, -10)
+    -- whose reagents (the window's own button is hidden on this page)
+    inv.prof = Btn(right, "", 130, 22)
+    inv.prof:SetPoint("TOPLEFT", 184, -7)
+    inv.prof:SetScript("OnClick", ProfMenu)
     inv.filter = CreateFrame("EditBox", nil, right, "SearchBoxTemplate")
-    inv.filter:SetSize(200, 20)
-    inv.filter:SetPoint("TOPLEFT", 200, -8)
+    inv.filter:SetSize(106, 20)
+    inv.filter:SetPoint("TOPLEFT", 326, -8)
     inv.filter:SetAutoFocus(false)
     if inv.filter.Instructions then inv.filter.Instructions:SetText(T.FILTER) end
     inv.filter:HookScript("OnTextChanged", function() CB.Changed() end)
@@ -292,6 +299,7 @@ local function RenderInventory()
     inv.atr:SetText(CB.HasAuctionator() and "" or T.NO_ATR)
 
     -- reagents of the selected profession
+    inv.prof:SetText(CB.PROF_NAMES[db.prof] or "?")
     local own = CB.Owned()
     local seen, ids = {}, {}
     for _, rec in ipairs(CB.byProf[db.prof] or {}) do
@@ -454,14 +462,9 @@ local function BuildMissing(p)
     miss.profs = Btn(box, "", 150, 22)
     miss.profs:SetPoint("LEFT", miss.mode, "RIGHT", 6, 0)
     miss.profs:SetScript("OnClick", function(self)
+        if db.missAll then ProfMenu(self) return end
         if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
         MenuUtil.CreateContextMenu(self, function(_, root)
-            if db.missAll then
-                for _, id in ipairs(ProfIds()) do
-                    root:CreateRadio(CB.PROF_NAMES[id], function() return db.prof == id end, function() SetProf(id) end)
-                end
-                return
-            end
             local function add(label, only, group)
                 root:CreateRadio(label, function() return miss.only == only and (only ~= nil or (db.missGroup or false) == group) end, function()
                     miss.only = only
@@ -590,10 +593,10 @@ local function SetPage(i)
     PanelTemplates_SetTab(frame, i)
     if CB.ApplySkin then CB.ApplySkin() end
     for k, pg in ipairs(pages) do pg:SetShown(k == i) end
-    -- the missing recipes have their own filter and profession button
-    search:SetShown(i ~= 4)
-    profBtn:SetShown(i ~= 4)
-    if i == 4 then search:SetText(""); search:ClearFocus(); sugg:Hide() end
+    -- the prices and the missing recipes have their own filter and profession button
+    search:SetShown(i < 3)
+    profBtn:SetShown(i < 3)
+    if i >= 3 then search:SetText(""); search:ClearFocus(); sugg:Hide() end
     if search and search.Instructions then
         search.Instructions:SetText(i == 2 and (FR and "Ajouter au comparateur…" or "Add to comparison…") or T.SEARCH)
     end
