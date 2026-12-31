@@ -61,6 +61,8 @@ local DEFAULTS = {
     cmpQtys = {},      -- [recipeId] = own quantity in the comparison (absent = cmpQty)
     modes = {},        -- [itemId] = "buy" | "craft" (absent = cheapest)
     manual = {},       -- [itemId] = copper
+    taught = {},       -- [recipeId] = {npc, skill, cost}, read at the trainers visited
+    teachers = {},     -- [npcId] = {name, map, x, y, faction}
     useInv = true,
     prof = 197,        -- profession shown in the search
     minimap = { angle = 200 },
@@ -154,6 +156,7 @@ function CB.LoadRecipes()
             if not CB.enNames[rec.out] then CB.enNames[rec.out] = r.name end
         end
     end
+    CB.FillSkills()
     for _, list in pairs(CB.byProf) do table.sort(list, function(a, b) return a.skill < b.skill end) end
     CB.loaded = true
     CB.CleanKnown()
@@ -1012,10 +1015,119 @@ function CB.SourceBrief(rec)
     if head == "world drop" then kind = "world" end
     if not kind then for _, k in ipairs({ "trainer", "vendor", "quest", "drop" }) do if head == k then kind = k end end end
     if text:find("Favor$") then kind, detail = "vendor", text end
+    if not kind then
+        local src = CB.RecipeSource(rec)
+        if src and #src.trainers > 0 then kind = "trainer" end
+    end
     return kind, detail, r.recipeItemIDs and r.recipeItemIDs[1]
 end
 
-local sources = {} -- the answers, they never change
+--------------------------------------------------------------------------------
+-- What the book lacks. A few recipes have no source and no level in it (Greater
+-- Mystic Wand: neither, though Kitta Firewind teaches it at 175). Completed with
+-- the trainers visited in game (the surest), else with OneForAll's tables, read
+-- where they are when that addon is there.
+--------------------------------------------------------------------------------
+local OFA_PROFS = { [197] = "Tailoring", [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting",
+    [202] = "Engineering", [165] = "Leatherworking", [185] = "Cooking", [129] = "First Aid" }
+local function OfaTable(name, prof)
+    local ofa = rawget(_G, "OneForAll")
+    local t = type(ofa) == "table" and ofa[name]
+    t = type(t) == "table" and OFA_PROFS[prof] and t[OFA_PROFS[prof]]
+    return type(t) == "table" and t or nil
+end
+
+-- the levels: a trainer's own word wins, the others only fill a hole
+function CB.FillSkills()
+    for prof, list in pairs(CB.byProf) do
+        local holes
+        for _, rec in ipairs(list) do
+            local seen = CraftBenchDB.taught[rec.id]
+            if seen and seen.skill then rec.skill = seen.skill
+            elseif rec.skill == 0 then holes = holes or {}; holes[rec.id] = rec end
+        end
+        if holes then
+            for _, r in ipairs(OfaTable("PROFESSION_RECIPES", prof) or {}) do
+                if type(r) == "table" and holes[r.s] and type(r.req) == "number" then holes[r.s].skill = r.req end
+            end
+        end
+    end
+end
+
+-- the ids of the trainers OneForAll has for a recipe
+local function OfaTeachers(rec)
+    local t = OfaTable("PROFESSION_FEES", rec.prof)
+    for _, g in ipairs(t and type(t.teach) == "table" and t.teach or {}) do
+        for _, id in ipairs(g[2] or {}) do if id == rec.id then return g[1] end end
+    end
+    return {}
+end
+
+-- a trainer's faction, from what the book says of the other recipes it teaches
+local function BookFaction(A, npcID)
+    local name = A.NPCs and A.NPCs[npcID] and A.NPCs[npcID].name
+    if not name then return nil end
+    for _, t in pairs(A.TrainerTeachings or {}) do
+        if type(t) == "table" and t.npcID == npcID then
+            local fac = t.sourceText and t.sourceText:match(name:gsub("%p", "%%%0") .. " %((%a+)%)")
+            if fac then return fac end
+        end
+    end
+end
+
+-- a trainer met in game, in the shape of the book's NPCs
+local function MetNPC(id)
+    local n = CraftBenchDB.teachers[id]
+    return n and { id = id, name = n.name, locations = { { mapID = n.map, coordinates = n.x and { x = n.x, y = n.y } or nil } } } or nil
+end
+
+local sources = {} -- the answers, kept until a trainer teaches us better
+-- reads the open profession trainer: who teaches what, from which skill, where
+function CB.ScanTrainer()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceSkillReq) then return end
+    if IsTradeskillTrainer and not IsTradeskillTrainer() then return end
+    if not rawget(_G, "ForeverRecipeBookData") or not CB.LoadRecipes() then return end
+    local guid = UnitGUID and UnitGUID("npc")
+    local npcID = type(guid) == "string" and not (issecretvalue and issecretvalue(guid)) and tonumber((select(6, strsplit("-", guid))))
+    local name = npcID and UnitName("npc")
+    if not name then return end
+    local db, byName = CraftBenchDB, nil
+    local got = false
+    for i = 1, GetNumTrainerServices() or 0 do
+        local service = GetTrainerServiceInfo(i)
+        local line, rank = GetTrainerServiceSkillReq(i)
+        rank = tonumber(rank)
+        if service and rank then
+            if not byName then
+                byName = {}
+                for id, rec in pairs(CB.recipes) do
+                    local n = GetSpellName(id)
+                    if n then byName[n] = byName[n] or {}; table.insert(byName[n], rec) end
+                end
+            end
+            -- the same name in two professions: the one the trainer asks for
+            local found = byName[service] or {}
+            local rec = #found == 1 and found[1] or nil
+            if #found > 1 then for _, r in ipairs(found) do if CB.PROF_NAMES[r.prof] == line then rec = r end end end
+            if rec then
+                local cost = GetTrainerServiceCost and tonumber((GetTrainerServiceCost(i)))
+                db.taught[rec.id] = { npc = npcID, skill = rank, cost = cost and cost > 0 and cost or nil }
+                rec.skill = rank
+                sources[rec.id] = nil
+                got = true
+            end
+        end
+    end
+    if not got then return end
+    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+    local x, y
+    if pos then x, y = pos:GetXY() end
+    db.teachers[npcID] = { name = name, map = map, faction = UnitFactionGroup and UnitFactionGroup("npc") or nil,
+        x = x and math.floor(x * 1000 + 0.5) / 10 or nil, y = y and math.floor(y * 1000 + 0.5) / 10 or nil }
+    CB.Changed()
+end
+
 function CB.RecipeSource(rec)
     if sources[rec.id] then return sources[rec.id] end
     local r = BookRecipe(rec)
@@ -1057,16 +1169,36 @@ function CB.RecipeSource(rec)
                 local fac = t.sourceText and t.sourceText:match(name:gsub("%p", "%%%0") .. " %((%a+)%)")
                 if not (fac and mine and fac ~= mine) then
                     local zone, x, y, map = Where(npc)
-                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, map = map, faction = fac, npc = npc }
+                    out.trainers[#out.trainers + 1] = { name = name, zone = zone, x = x, y = y, map = map, faction = fac, npc = npc, id = t.npcID }
                 end
                 out.fee = out.fee or (t.sourceText and t.sourceText:match("trainers ([%dgsc ]-) Skill"))
             end
         end
-        table.sort(out.trainers, function(p, q)
-            if (p.faction ~= nil) ~= (q.faction ~= nil) then return p.faction ~= nil end
-            return p.name < q.name
-        end)
     end
+    -- the trainer met in game, and OneForAll's when the book has none
+    local seen, extra = CraftBenchDB.taught[rec.id], {}
+    if #out.trainers == 0 then for _, id in ipairs(OfaTeachers(rec)) do extra[#extra + 1] = id end end
+    if seen and seen.npc then extra[#extra + 1] = seen.npc end
+    local here = UnitFactionGroup and UnitFactionGroup("player")
+    for _, id in ipairs(extra) do
+        local there = false
+        for _, t in ipairs(out.trainers) do if t.id == id then there = true end end
+        local met = CraftBenchDB.teachers[id]
+        local npc = A.NPCs and A.NPCs[id] or MetNPC(id)
+        if npc and not there then
+            local fac = met and met.faction or BookFaction(A, id)
+            if not ((fac == "Alliance" or fac == "Horde") and here and fac ~= here) then
+                local zone, x, y, map = Where(npc)
+                out.trainers[#out.trainers + 1] = { name = npc.name or "?", zone = zone, x = x, y = y, map = map, faction = fac, npc = npc, id = id }
+            end
+        end
+    end
+    if #out.trainers > 0 and (not out.type or out.type == "unknown") then out.type = "trainer" end
+    if seen and seen.cost and GetMoneyString then out.fee = GetMoneyString(seen.cost, true) end
+    table.sort(out.trainers, function(p, q)
+        if (p.faction ~= nil) ~= (q.faction ~= nil) then return p.faction ~= nil end
+        return p.name < q.name
+    end)
     local pat = {}
     for _, id in ipairs(r.recipeItemIDs or {}) do out.patterns[#out.patterns + 1] = id; pat[id] = true end
     if next(pat) and A.VendorSales then
@@ -1253,7 +1385,8 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         CB.ScanSkills()
         C_Timer.After(2, CB.ScanBags)
         for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
-            "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+            "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED",
+            "TRAINER_SHOW" }) do
             pcall(self.RegisterEvent, self, e)
         end
         pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -1274,6 +1407,8 @@ ev:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
         C_Timer.After(0.5, CB.ScanKnownRecipes)
     elseif event == "TRADE_SKILL_LIST_UPDATE" then
         CB.ScanKnownRecipes()
+    elseif event == "TRAINER_SHOW" then
+        C_Timer.After(0.5, CB.ScanTrainer)
     elseif event == "SKILL_LINES_CHANGED" then
         CB.ScanSkills()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then

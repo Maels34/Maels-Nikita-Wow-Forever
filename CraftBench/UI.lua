@@ -420,7 +420,7 @@ local function PaintMissing()
             if #alts > 0 then en = "|cff5fe04a" .. T.ST_ALT:format(table.concat(alts, ", ")) .. "|r" .. (en ~= "" and (" · " .. en) or "") end
             r.en:SetText(en)
             local ok = (CB.Skill(rec.prof) or 0) >= rec.skill
-            r.skill:SetText((ok and "|cff5fe04a" or "|cffff5b3a") .. rec.skill .. "|r")
+            r.skill:SetText(rec.skill == 0 and "|cff9d9d9d?|r" or (ok and "|cff5fe04a" or "|cffff5b3a") .. rec.skill .. "|r")
             local kind, detail, pattern = CB.SourceBrief(rec)
             local label = kind and (U.SRC_TYPES[kind] or kind) or T.MISS_OTHER
             -- a trainer or a vendor: who, and where below
