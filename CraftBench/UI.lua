@@ -372,7 +372,9 @@ local function MakeMissRow(parent)
     r.who = Text(r, "GameFontDisableSmall")
     r.who:SetPoint("BOTTOMLEFT", 370, 3); r.who:SetWidth(210)
     r.price = Text(r, "GameFontHighlightSmall", "RIGHT")
-    r.price:SetPoint("LEFT", 584, 0); r.price:SetWidth(110)
+    r.price:SetWidth(122)
+    r.price2 = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.price2:SetPoint("BOTTOMLEFT", 582, 3); r.price2:SetWidth(122)
     local function button(label, w, tip, fn)
         local b = Btn(r, label, w, 22)
         b:SetScript("OnClick", function() if r.rec then fn(r) end end)
@@ -436,7 +438,17 @@ local function PaintMissing()
             end
             r.pattern = pattern
             local price = pattern and CB.AuctionPrice(pattern)
-            r.price:SetText(price and Money(price) or "|cff7f7f7f-|r")
+            -- the trainer's or the vendor's price, then the pattern's at the Auction House
+            local learn, lines = CB.LearnPrices(rec), {}
+            local function line(l, text) lines[#lines + 1] = "|cff9d9d9d" .. l .. "|r " .. text end
+            if learn.trainer then line(T.MISS_P_TRAINER, Money(learn.trainer)) end
+            if learn.vendor then line(T.MISS_P_VENDOR, Money(learn.vendor))
+            elseif learn.favor then line(T.MISS_P_VENDOR, T.MISS_FAVOR:format(learn.favor)) end
+            if price then line(T.MISS_P_AH, Money(price)) end
+            r.price:ClearAllPoints()
+            if #lines > 1 then r.price:SetPoint("TOPLEFT", 582, -3) else r.price:SetPoint("LEFT", 582, 0) end
+            r.price:SetText(lines[1] or "|cff7f7f7f-|r")
+            r.price2:SetText(lines[2] or "")
             r.buy:SetShown(pattern ~= nil and CB.HasBuyList())
             -- nothing to add from the list itself, nor for an enchant
             r.add:SetShown(db.missAll and not rec.spell or false)
@@ -515,7 +527,7 @@ local function BuildMissing(p)
         local t = Text(box, "GameFontNormalSmall", justify)
         t:SetPoint("TOPLEFT", 8 + x, -40); t:SetWidth(w); t:SetText(label)
     end
-    col(T.MISS_NAME, 34, 270); col(T.MISS_LEVEL, 304, 50, "RIGHT"); col(T.MISS_SRC, 370, 210); col(T.MISS_PRICE, 584, 110, "RIGHT")
+    col(T.MISS_NAME, 34, 270); col(T.MISS_LEVEL, 304, 50, "RIGHT"); col(T.MISS_SRC, 370, 210); col(T.MISS_PRICE, 582, 122, "RIGHT")
     miss.scroll = Scroll(box, 940, MISS_VIEW)
     miss.scroll:SetPoint("TOPLEFT", 8, -60)
     miss.scroll:HookScript("OnVerticalScroll", function() PaintMissing() end)

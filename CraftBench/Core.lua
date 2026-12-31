@@ -1203,17 +1203,55 @@ function CB.RecipeSource(rec)
     for _, id in ipairs(r.recipeItemIDs or {}) do out.patterns[#out.patterns + 1] = id; pat[id] = true end
     if next(pat) and A.VendorSales then
         for _, v in pairs(A.VendorSales) do
-            if type(v) == "table" and pat[v.itemID] and #out.vendors < 4 then
+            local other = type(v) == "table" and (v.faction == "Alliance" or v.faction == "Horde") and here and v.faction ~= here
+            if type(v) == "table" and pat[v.itemID] and not other and #out.vendors < 4 then
                 local npc = A.NPCs and A.NPCs[v.npcID]
                 local zone, x, y, map = Where(npc)
                 out.vendors[#out.vendors + 1] = {
                     name = npc and npc.name or "?", zone = zone, x = x, y = y, map = map,
-                    cost = v.costCopper, faction = v.faction,
+                    cost = v.costCopper, favor = v.merchantFavorCost, item = v.itemID, faction = v.faction,
                 }
             end
         end
     end
     sources[rec.id] = out
+    return out
+end
+
+-- "1g 28s 50c" in copper
+local function Copper(text)
+    local sum
+    for n, unit in tostring(text or ""):gmatch("(%d+)%s*([gsc])") do
+        sum = (sum or 0) + tonumber(n) * (unit == "g" and 10000 or unit == "s" and 100 or 1)
+    end
+    return sum
+end
+
+-- What learning a recipe costs without the Auction House: { vendor = copper,
+-- favor = Merchant's Favor, trainer = copper }, each nil when unknown. A price seen
+-- in game wins over the book's.
+function CB.LearnPrices(rec)
+    local src = CB.RecipeSource(rec)
+    if not src then return {} end
+    local out = {}
+    for _, id in ipairs(src.patterns) do
+        local v = CB.VendorPrice(id)
+        if v and (not out.vendor or v < out.vendor) then out.vendor = v end
+    end
+    local seen = out.vendor ~= nil
+    for _, v in ipairs(src.vendors) do
+        if not seen and v.cost and v.cost > 0 and (not out.vendor or v.cost < out.vendor) then out.vendor = v.cost end
+        if v.favor and (not out.favor or v.favor < out.favor) then out.favor = v.favor end
+    end
+    if #src.trainers > 0 then
+        local taught = CraftBenchDB.taught[rec.id]
+        out.trainer = taught and taught.cost or Copper(src.fee)
+        if not out.trainer then
+            local t = OfaTable("PROFESSION_FEES", rec.prof)
+            local fee = t and type(t.fees) == "table" and t.fees[rec.id]
+            out.trainer = type(fee) == "table" and type(fee[1]) == "number" and fee[1] or nil
+        end
+    end
     return out
 end
 

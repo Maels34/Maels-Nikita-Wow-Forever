@@ -66,6 +66,7 @@ local function RecipeSourceTip(owner, rec)
         local where = v.zone and (v.zone .. (v.x and string.format(" (%.1f, %.1f)", v.x, v.y) or "")) or ""
         GameTooltip:AddDoubleLine("  " .. v.name .. (v.faction and (" |cff9d9d9d(" .. v.faction .. ")|r") or ""), where, 1, 1, 1, 0.7, 0.7, 0.7)
         if v.cost and v.cost > 0 then GameTooltip:AddDoubleLine("    " .. T.SRC_VENDOR_COST, GetMoneyString(v.cost, true), 0.7, 0.7, 0.7, 1, 1, 1) end
+        if v.favor then GameTooltip:AddDoubleLine("    " .. T.SRC_VENDOR_COST, T.MISS_FAVOR:format(v.favor), 0.7, 0.7, 0.7, 1, 1, 1) end
     end
     for _, pid in ipairs(src.patterns) do
         GameTooltip:AddLine(" ")
